@@ -1,4 +1,4 @@
-# node_modules
+﻿# node_modules
 node_modules/
 .expo/
 dist/
@@ -73,3 +73,9 @@ screenshot(keep me secret)/
 
 # Fastlane metadata must be tracked for F-Droid
 !fastlane/**/*.txt
+
+.codex/
+.github/skills/
+.github/agents/
+.github/hooks/
+*.exe
