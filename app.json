@@ -1,15 +1,17 @@
 {
   "expo": {
-    "name": "Saral Lekhan Plus",
-    "slug": "saral-lekhan-plus",
+    "name": "Saral Lekhan",
+    "slug": "saral-lekhan",
+    "scheme": "sarallekhan",
     "version": "2.19.32",
+    "androidVersionCode": 133,
     "orientation": "portrait",
-    "icon": "./assets/icon.png",
+    "icon": "./assets/ios-light.png",
     "userInterfaceStyle": "automatic",
     "splash": {
-      "image": "./assets/splash.png",
+      "image": "./assets/splash-icon-dark.png",
       "resizeMode": "contain",
-      "backgroundColor": "#ffffff"
+      "backgroundColor": "#D9D7D2"
     },
     "assetBundlePatterns": [
       "**/*"
@@ -20,13 +22,12 @@
     },
     "android": {
       "adaptiveIcon": {
-        "foregroundImage": "./assets/adaptive-icon.png",
-        "backgroundColor": "#ffffff"
+        "foregroundImage": "./assets/android-adaptive.png",
+        "backgroundColor": "#D9D7D2"
       },
-      "package": "com.sarallekhan"
-    },
-    "web": {
-      "favicon": "./assets/favicon.png"
+      "package": "com.sarallekhan",
+      "versionCode": 133,
+      "softwareKeyboardLayoutMode": "resize"
     }
   }
 }

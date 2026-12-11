@@ -1,18 +1,21 @@
 import React, { useMemo, useState } from 'react';
-import { View, Text, StyleSheet, FlatList, StatusBar, Pressable, Platform } from 'react-native';
+import { View, Text, StyleSheet, FlatList, StatusBar, Pressable } from 'react-native';
 import { useRouter } from 'expo-router';
-import { Svg, Path } from 'react-native-svg';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { AppIcon } from '../../components/ui/AppIcon';
 import { useNotesStore } from '../../store/notesStore';
 import { useTheme } from '../../store/themeStore';
 import { useSettingsStore } from '../../store/settingsStore';
 import { strings } from '../../i18n/strings';
 import { BentoCard } from '../../components/ui/BentoCard';
 import { ThemedModal } from '../../components/ui/ThemedModal';
+import { toIntlLocale } from '../../utils/appLocale';
 
 const NoteSeparator = () => <View style={{ height: 8 }} />;
 
 export default function TrashScreen() {
     const router = useRouter();
+    const insets = useSafeAreaInsets();
     const theme = useTheme();
     const { colors, font, shadow, radius } = theme;
     const lang = useSettingsStore(s => s.language);
@@ -48,17 +51,29 @@ export default function TrashScreen() {
         root: {
             flex: 1,
             backgroundColor: colors.bg,
-            paddingTop: Platform.OS === 'android' ? (StatusBar.currentHeight ?? 24) : 44,
+            paddingTop: Math.max(insets.top, 24),
         },
         header: {
             flexDirection: 'row',
             alignItems: 'center',
             paddingHorizontal: 20,
-            paddingVertical: 16,
+            paddingVertical: 14,
             borderBottomWidth: 1,
             borderBottomColor: colors.strokeDim,
         },
-        backBtn: { marginRight: 16, padding: 4 },
+        backBtn: {
+            width: 44,
+            height: 44,
+            borderRadius: 22,
+            borderWidth: 1.5,
+            borderColor: colors.stroke,
+            backgroundColor: colors.bgRaised,
+            justifyContent: 'center',
+            alignItems: 'center',
+            marginRight: 14,
+            ...shadow.gentle,
+            shadowColor: colors.shadow,
+        },
         title: {
             fontFamily: font.sansBold,
             fontSize: 22,
@@ -71,12 +86,14 @@ export default function TrashScreen() {
             flexDirection: 'row',
             alignItems: 'center',
             gap: 6,
-            paddingHorizontal: 12,
+            minHeight: 40,
+            paddingHorizontal: 14,
             paddingVertical: 8,
             borderRadius: radius.sm,
-            backgroundColor: colors.accentBg,
+            borderCurve: 'continuous',
+            backgroundColor: colors.dangerBg,
             borderWidth: 1,
-            borderColor: colors.accent,
+            borderColor: colors.danger,
             flexShrink: 0,
         },
         emptyAllText: {
@@ -84,16 +101,16 @@ export default function TrashScreen() {
             fontSize: 12,
             lineHeight: 20,
             textAlignVertical: 'center',
-            color: colors.accent,
+            color: colors.danger,
         },
 
-        listContent: { paddingBottom: 100, paddingTop: 16 },
+        listContent: { paddingBottom: Math.max(insets.bottom, 24) + 72, paddingTop: 16 },
         noteContainer: { paddingHorizontal: 20 },
 
         empty: { paddingTop: 60, alignItems: 'center' },
         emptyTitle: { fontFamily: font.sansSemi, fontSize: 16 * theme.fontSize, color: colors.inkMid, marginBottom: 6 },
         emptySub: { fontFamily: font.mono, fontSize: 12 * theme.fontSize, color: colors.inkDim },
-    }), [colors, font, theme.fontSize, radius, shadow]);
+    }), [colors, font, insets.bottom, insets.top, theme.fontSize, radius, shadow]);
 
     return (
         <View style={s.root}>
@@ -101,11 +118,7 @@ export default function TrashScreen() {
 
             <View style={s.header}>
                 <Pressable onPress={() => router.back()} style={s.backBtn} hitSlop={theme.hitSlop} accessibilityLabel="Back">
-                    <Svg viewBox="0 0 24 24" width={24} height={24} fill="none" stroke={colors.ink} strokeWidth={theme.strokeWidth.sw} strokeLinecap="round" strokeLinejoin="round">
-                        <Path d="M5 12l14 0" />
-                        <Path d="M5 12l6 6" />
-                        <Path d="M5 12l6 -6" />
-                    </Svg>
+                    <AppIcon name="arrowLeft" size={22} color={colors.ink} />
                 </Pressable>
                 <Text
                     style={s.title}
@@ -115,13 +128,7 @@ export default function TrashScreen() {
                 </Text>
                 {deletedNotes.length > 0 && (
                     <Pressable onPress={() => setShowEmptyTrashModal(true)} style={s.emptyAllBtn} hitSlop={theme.hitSlop} accessibilityLabel="Empty trash">
-                        <Svg viewBox="0 0 24 24" width={20} height={20} fill="none" stroke={colors.accent} strokeWidth={theme.strokeWidth.sw} strokeLinecap="round" strokeLinejoin="round">
-                            <Path d="M4 7l16 0" />
-                            <Path d="M10 11l0 6" />
-                            <Path d="M14 11l0 6" />
-                            <Path d="M5 7l1 12a2 2 0 0 0 2 2h8a2 2 0 0 0 2 -2l1 -12" />
-                            <Path d="M9 7v-3a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v3" />
-                        </Svg>
+                        <AppIcon name="trash" size={18} color={colors.danger} />
                         <Text
                             style={s.emptyAllText}
                             numberOfLines={1}
@@ -141,7 +148,7 @@ export default function TrashScreen() {
                     <View style={s.noteContainer}>
                         <BentoCard
                             note={item}
-                            date={new Date(item.updated_at).toLocaleDateString()}
+                            date={new Date(item.updated_at).toLocaleDateString(toIntlLocale(lang), { day: 'numeric', month: 'short' })}
                             onPress={() => handleNotePress(item.id)}
                         />
                     </View>

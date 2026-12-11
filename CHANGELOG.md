@@ -1,5 +1,12 @@
 # Changelog
 
+## v2.19.32 - Production Polish, Native Locale Sync & Unified UI
+- **Native Android Locale Sync (`LocaleModule.java` + `MainActivity`)**: Synchronizes `settingsStore.language` with Android `LocaleManager` (API 33+) and Activity/Application `Configuration` + cold-start `attachBaseContext` (API 21-32) so WebView/`TextInput` selection context menus, OS per-app settings, and locale date formatters honor the selected language instead of falling back to device OS language.
+- **Full 6-Script i18n Parity**: Filled all missing and untranslated locale keys across English, Hindi, Marathi, Bengali, Tamil, and Telugu; replaced hardcoded alerts/dialogs/toasts; detected all scripts in TTS auto mode; and scoped danda punctuation (`।`, `॥`) to Devanagari/Bengali scripts.
+- **Unified Design System & Contrast Fixes**: Consolidated inline SVG paths into `AppIcon` (2px stroke standard), introduced semantic `danger`/`success`/`warning`/`info` and luminance-computed `onAccent` tokens in `themeStore`, resolved light-mode destructive modal contrast bugs, enforced `borderCurve: 'continuous'`, and adopted `useSafeAreaInsets()` across screens.
+- **Editor, Export & Importer Hardening**: Wired true HTML-to-Markdown (`htmlToMarkdown`) into single-note `.md` export and bulk ZIP export, upgraded Google Keep checklist & plain `.txt` imports for rich HTML rendering, shared `FloatingSelectionBar` and `EditorFooterToolbar` across both editor routes, and added empty-state actions on Home.
+- **Cleanup**: Removed `mononote` monochrome theme, experimental Glance lockscreen notification code, and unused Cloud Sync/folder artifacts.
+
 ## v2.19.30 - Multilingual Typography & Native Indic Font Engine
 - **Dedicated Native Google Noto Fonts**: Embedded full Google Noto Sans fonts for Telugu (`NotoSansTelugu`), Tamil (`NotoSansTamil`), and Bengali (`NotoSansBengali`) directly into `android/app/src/main/assets/fonts/` with dedicated Regular, SemiBold, and Bold weights. Resolved ReactFontManager native fallback to thin system fonts.
 - **Diacritic & Matra Envelope Safety**: Enhanced line heights (1.55x - 1.65x) and eliminated artificial font padding reduction to prevent top and bottom clipping of complex vowel signs and subjoined conjuncts.

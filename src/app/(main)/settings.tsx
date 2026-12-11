@@ -1,26 +1,26 @@
 import React, { useMemo } from 'react';
-import { View, Text, StyleSheet, ScrollView, Switch, Pressable, Platform, StatusBar, TextInput, Linking } from 'react-native';
+import { View, Text, StyleSheet, ScrollView, Switch, Pressable, StatusBar, TextInput, Linking } from 'react-native';
 import { useRouter } from 'expo-router';
-import { Svg, Path } from 'react-native-svg';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { AppIcon } from '../../components/ui/AppIcon';
 import { useTheme } from '../../store/themeStore';
-import { useSettingsStore, AppLanguage } from '../../store/settingsStore';
+import { useSettingsStore } from '../../store/settingsStore';
 import { useAuthStore } from '../../store/authStore';
 import { useAiStore } from '../../store/aiStore';
-import { useSyncStore } from '../../store/syncStore';
 import { useNotesStore } from '../../store/notesStore';
 import { themes, ThemeName } from '../../tokens';
 import { strings } from '../../i18n/strings';
-import { AppFontType } from '../../store/settingsStore';
 import { ThemedModal } from '../../components/ui/ThemedModal';
 import { LanguageSelectorModal, SUPPORTED_LANGUAGES } from '../../components/ui/LanguageSelectorModal';
 import { useTypography } from '../../store/typographyStore';
 import { APP_CHANGELOG } from '../../constants/changelog';
 import { log } from '../../utils/Logger';
+import { toIntlLocale } from '../../utils/appLocale';
 
 import * as Sharing from 'expo-sharing';
 import * as FileSystem from 'expo-file-system';
 import * as DocumentPicker from 'expo-document-picker';
-import { APP_VERSION, checkForUpdate, downloadAndInstallApk, UpdateInfo, UPDATER_MODE } from '../../utils/githubUpdater';
+import { APP_VERSION, checkForUpdate, downloadAndInstallApk, UpdateInfo } from '../../utils/githubUpdater';
 import * as Haptics from 'expo-haptics';
 import { useToastStore } from '../../store/toastStore';
 import { WebShareModal } from '../../components/ui/WebShareModal';
@@ -28,7 +28,6 @@ import { useBackupStore, AutoBackupInterval } from '../../store/backupStore';
 import { BackupVaultModal } from '../../components/ui/BackupVaultModal';
 
 const STANDARD_THEMES: { id: ThemeName; label: string }[] = [
-    { id: 'mononote', label: 'Mononote' },
     { id: 'classic', label: 'Tippani' },
     { id: 'nord', label: 'Nordic' }
 ];
@@ -48,6 +47,7 @@ const PREMIUM_THEMES: { id: ThemeName; label: string }[] = [
 
 export default function SettingsScreen() {
     const router = useRouter();
+    const insets = useSafeAreaInsets();
     const theme = useTheme();
     const colors = theme.colors;
     const font = theme.font;
@@ -55,7 +55,6 @@ export default function SettingsScreen() {
     const settings = useSettingsStore();
     const auth = useAuthStore();
     const ai = useAiStore();
-    const sync = useSyncStore();
     const notes = useNotesStore();
     const loc = strings[settings.language] || strings['En'];
     const type = useTypography();
@@ -80,9 +79,7 @@ export default function SettingsScreen() {
     const [isDownloadingUpdate, setIsDownloadingUpdate] = React.useState(false);
     const [downloadProgress, setDownloadProgress] = React.useState(0);
 
-    // Load sync state payload on mount
     React.useEffect(() => {
-        sync.loadSyncState();
         handleCheckUpdate(false);
     }, []);
 
@@ -96,18 +93,16 @@ export default function SettingsScreen() {
                 if (isManual || (!info.isReinstall)) {
                     setUpdateModal({
                         visible: true,
-                        title: info.isReinstall ? "Reinstall Available" : "Update Available",
-                        sub: info.isReinstall
-                            ? `Version ${info.version} is already installed. Do you want to reinstall this build now?`
-                            : `Version ${info.version} is available. Do you want to download it now?`,
+                        title: info.isReinstall ? (loc.settingsScreen.reinstallAvailableTitle || "Reinstall Available") : (loc.settingsScreen.updateAvailableTitle || "Update Available"),
+                        sub: `v${info.version}`,
                         info
                     });
                 }
             } else if (isManual) {
-                setSyncAlert({ visible: true, title: "Up to date", sub: "You are already on the latest version." });
+                setSyncAlert({ visible: true, title: loc.settingsScreen.upToDate, sub: loc.settingsScreen.alreadyUpToDateMsg || "You are already on the latest version." });
             }
         } else if (isManual) {
-            setSyncAlert({ visible: true, title: "Check Failed", sub: "Could not fetch update information. Please check your connection." });
+            setSyncAlert({ visible: true, title: loc.settingsScreen.updateCheckFailedTitle || "Check Failed", sub: loc.settingsScreen.updateCheckFailedMsg || "Could not fetch update information." });
         }
         setIsCheckingUpdate(false);
     };
@@ -121,8 +116,8 @@ export default function SettingsScreen() {
         if (!hasPermission) {
             setSyncAlert({
                 visible: true,
-                title: "Permission Required",
-                sub: "Saral Lekhan Plus needs permission to install updates. Please enable 'Install unknown apps' in the settings and try again."
+                title: loc.settingsScreen.permissionRequired || "Permission Required",
+                sub: loc.settingsScreen.installPermissionMsg || "Please enable 'Install unknown apps' in settings and try again."
             });
             await requestInstallPermission();
             return;
@@ -141,8 +136,8 @@ export default function SettingsScreen() {
             if (!success) {
                 setSyncAlert({
                     visible: true,
-                    title: "Update Failed",
-                    sub: "Could not initiate the installation. This might happen if permission was denied or the download was interrupted."
+                    title: loc.settingsScreen.updateFailed || "Update Failed",
+                    sub: loc.settingsScreen.updateFailedMsg || "Could not initiate installation."
                 });
                 return;
             }
@@ -150,14 +145,14 @@ export default function SettingsScreen() {
             setDownloadProgress(1);
             setSyncAlert({
                 visible: true,
-                title: "Installer Started",
-                sub: "The system update dialog should appear now. If it doesn't, please ensure 'Install unknown apps' is enabled for this app."
+                title: loc.settingsScreen.installerStarted || "Installer Started",
+                sub: loc.settingsScreen.installerStartedMsg || "The system update dialog should appear now."
             });
         } catch (e: any) {
             setSyncAlert({
                 visible: true,
-                title: "Update Failed",
-                sub: e?.message || "Something went wrong while preparing the installer."
+                title: loc.settingsScreen.updateFailed || "Update Failed",
+                sub: e?.message || loc.settingsScreen.updateFailedMsg || "Could not prepare installer."
             });
         } finally {
             setIsDownloadingUpdate(false);
@@ -172,7 +167,7 @@ export default function SettingsScreen() {
 
             const fileInfo = await FileSystem.getInfoAsync(dbPath);
             if (!fileInfo.exists) {
-                setSyncAlert({ visible: true, title: "Backup Failed", sub: "No database found to backup." });
+                setSyncAlert({ visible: true, title: loc.settingsScreen.backupFailed || "Backup Failed", sub: loc.settingsScreen.noDbFound || "No database found to backup." });
                 return;
             }
 
@@ -183,35 +178,35 @@ export default function SettingsScreen() {
             await FileSystem.copyAsync({ from: dbPath, to: exportPath });
 
             if (!(await Sharing.isAvailableAsync())) {
-                setSyncAlert({ visible: true, title: "Export Failed", sub: "Sharing is not available on this device" });
+                setSyncAlert({ visible: true, title: loc.settingsScreen.exportFailed || "Export Failed", sub: loc.settingsScreen.sharingUnavailable || "Sharing is not available on this device." });
                 return;
             }
 
             await Sharing.shareAsync(exportPath, {
-                dialogTitle: 'Export Saral Lekhan Backup',
+                dialogTitle: loc.settingsScreen.exportBackup || 'Export Backup',
                 mimeType: 'application/x-sqlite3',
             });
         } catch (e: any) {
             log.error("handleBackup", e);
-            setSyncAlert({ visible: true, title: "Export Failed", sub: e.message || "An error occurred during export." });
+            setSyncAlert({ visible: true, title: loc.settingsScreen.exportFailed || "Export Failed", sub: e.message || loc.error || "Error" });
         }
     };
 
     const handleSaveKey = () => {
         if (!tempKey.trim()) {
-            setSyncAlert({ visible: true, title: "Spark AI Error", sub: "Please enter a valid API key." });
+            setSyncAlert({ visible: true, title: loc.editor?.sparkAiErrorTitle || "Spark AI Error", sub: loc.settingsScreen.enterValidKey || "Please enter a valid API key." });
             return;
         }
         Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
         ai.setGeminiApiKey(tempKey.trim());
-        useToastStore.getState().showToast("API Key saved successfully!", "success");
+        useToastStore.getState().showToast(loc.settingsScreen.apiKeySavedToast || "API Key saved successfully!", "success");
     };
 
     const handleRemoveKey = () => {
         Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
         ai.setGeminiApiKey('');
         setTempKey('');
-        useToastStore.getState().showToast("API Key removed", "success");
+        useToastStore.getState().showToast(loc.settingsScreen.apiKeyRemovedToast || "API Key removed", "success");
     };
 
     const handleRestore = async () => {
@@ -227,7 +222,7 @@ export default function SettingsScreen() {
 
             const asset = result.assets[0];
             if (!asset.name.toLowerCase().endsWith('.db')) {
-                setSyncAlert({ visible: true, title: "Invalid File", sub: "Please select a valid Saral Lekhan backup (.db) file." });
+                setSyncAlert({ visible: true, title: loc.settingsScreen.invalidFile || "Invalid File", sub: loc.settingsScreen.selectValidDb || "Please select a valid Saral Lekhan backup (.db) file." });
                 return;
             }
 
@@ -244,10 +239,10 @@ export default function SettingsScreen() {
 
             notes.resetDB();
 
-            setSyncAlert({ visible: true, title: "Restore Complete", sub: "Your notes have been successfully restored!" });
+            setSyncAlert({ visible: true, title: loc.settingsScreen.restoreComplete || "Restore Complete", sub: loc.settingsScreen.restoreCompleteMsg || "Your notes have been successfully restored!" });
         } catch (e: any) {
             log.error("handleRestore", e);
-            setSyncAlert({ visible: true, title: "Restore Failed", sub: e.message || "An error occurred during restore." });
+            setSyncAlert({ visible: true, title: loc.settingsScreen.restoreFailed || "Restore Failed", sub: e.message || loc.error || "Error" });
         }
     };
 
@@ -262,12 +257,12 @@ export default function SettingsScreen() {
             await FileSystem.writeAsStringAsync(uri, fullReport);
 
             if (!(await Sharing.isAvailableAsync())) {
-                setSyncAlert({ visible: true, title: "Error", sub: "Sharing is not available on this device" });
+                setSyncAlert({ visible: true, title: loc.error || "Error", sub: loc.settingsScreen.sharingUnavailable || "Sharing is not available on this device" });
                 return;
             }
 
             await Sharing.shareAsync(uri, {
-                dialogTitle: 'Saral Lekhan Bug Report',
+                dialogTitle: loc.support?.sendReport || 'Saral Lekhan Bug Report',
                 mimeType: 'text/plain',
                 UTI: 'public.plain-text',
             });
@@ -275,7 +270,7 @@ export default function SettingsScreen() {
             log.info("Bug report shared successfully");
         } catch (e) {
             console.error("Failed to share bug report", e);
-            setSyncAlert({ visible: true, title: "Error", sub: "Failed to generate bug report" });
+            setSyncAlert({ visible: true, title: loc.error || "Error", sub: loc.settingsScreen.bugReportFailed || "Failed to generate bug report" });
         }
     };
 
@@ -283,19 +278,19 @@ export default function SettingsScreen() {
         root: {
             flex: 1,
             backgroundColor: colors.bg,
-            paddingTop: Platform.OS === 'android' ? (StatusBar.currentHeight ?? 24) : 44,
+            paddingTop: Math.max(insets.top, 20),
         },
         header: {
             flexDirection: 'row',
             alignItems: 'center',
             paddingHorizontal: 20,
-            paddingVertical: 16,
+            paddingVertical: 14,
             borderBottomWidth: 1,
             borderBottomColor: colors.strokeDim,
         },
-        backBtn: { width: 38, height: 38, borderRadius: 99, borderWidth: 1.5, borderColor: colors.stroke, backgroundColor: colors.bgRaised, justifyContent: 'center', alignItems: 'center', marginRight: 16, ...theme.shadow.gentle },
+        backBtn: { width: 42, height: 42, borderRadius: 99, borderWidth: 1.5, borderColor: colors.stroke, backgroundColor: colors.bgRaised, justifyContent: 'center', alignItems: 'center', marginRight: 16, ...theme.shadow.gentle },
         title: { fontFamily: font.sansBold, fontSize: 22, lineHeight: settings.language === 'En' ? 28 : 32, color: colors.ink },
-        content: { padding: 20, paddingBottom: 100 },
+        content: { padding: 20, paddingBottom: Math.max(insets.bottom, 24) + 64 },
 
         sectionTitle: {
             fontFamily: font.sansBold,
@@ -315,6 +310,7 @@ export default function SettingsScreen() {
         listBlock: {
             backgroundColor: colors.bgRaised,
             borderRadius: theme.radius.lg,
+            borderCurve: 'continuous',
             borderWidth: 1,
             borderColor: colors.strokeDim,
             overflow: 'hidden',
@@ -376,6 +372,7 @@ export default function SettingsScreen() {
             width: 100,
             height: 140,
             borderRadius: 20,
+            borderCurve: 'continuous',
             backgroundColor: colors.bgRaised,
             borderWidth: 2,
             marginRight: 12,
@@ -389,7 +386,7 @@ export default function SettingsScreen() {
         themeLineShort: { height: 4, borderRadius: 2, width: '50%', marginBottom: 12 },
         themeLabel: { fontFamily: font.sans, fontSize: 11 * theme.fontSize, textAlign: 'center' },
         listDivider: { height: 1, backgroundColor: colors.strokeDim, marginLeft: 16 },
-    }), [colors, font, theme.radius, theme.isDark, settings.nightMode, settings.themeId, settings.language, type]);
+    }), [colors, font, insets.bottom, insets.top, theme.radius, theme.isDark, settings.nightMode, settings.themeId, settings.language, type]);
 
     return (
         <View style={s.root}>
@@ -397,16 +394,12 @@ export default function SettingsScreen() {
 
             <View style={s.header}>
                 <Pressable onPress={() => router.back()} style={s.backBtn} hitSlop={theme.hitSlop} accessibilityLabel="Back">
-                    <Svg viewBox="0 0 24 24" width={24} height={24} fill="none" stroke={colors.ink} strokeWidth={theme.strokeWidth.sw} strokeLinecap="round" strokeLinejoin="round">
-                        <Path d="M5 12l14 0" />
-                        <Path d="M5 12l6 6" />
-                        <Path d="M5 12l6 -6" />
-                    </Svg>
+                    <AppIcon name="arrowLeft" size={22} color={colors.ink} />
                 </Pressable>
                 <Text style={s.title}>{loc.settings}</Text>
                 <View style={{ flex: 1 }} />
 
-                <View style={{ flexDirection: 'row', gap: 12 }}>
+                <View style={{ flexDirection: 'row', gap: 10 }}>
                     <Pressable
                         onPress={() => {
                             Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
@@ -415,7 +408,7 @@ export default function SettingsScreen() {
                         accessibilityLabel="WiFi Web Share Studio"
                         hitSlop={theme.hitSlop}
                         style={({ pressed }) => ({
-                            width: 38, height: 38, borderRadius: 99,
+                            width: 42, height: 42, borderRadius: 99,
                             borderWidth: 1.5, borderColor: colors.strokeDim,
                             backgroundColor: colors.bgRaised,
                             justifyContent: 'center', alignItems: 'center',
@@ -423,12 +416,7 @@ export default function SettingsScreen() {
                             ...theme.shadow.gentle
                         })}
                     >
-                        <Svg viewBox="0 0 24 24" width={22} height={22} fill="none" stroke={colors.accent} strokeWidth={theme.strokeWidth.sw} strokeLinecap="round" strokeLinejoin="round">
-                            <Path d="M12 18l.01 0" />
-                            <Path d="M9.172 15.172a4 4 0 0 1 5.656 0" />
-                            <Path d="M6.343 12.343a8 8 0 0 1 11.314 0" />
-                            <Path d="M3.515 9.515c4.686 -4.687 12.284 -4.687 16.97 0" />
-                        </Svg>
+                        <AppIcon name="wifi" size={20} color={colors.accent} />
                     </Pressable>
 
                     <Pressable
@@ -436,7 +424,7 @@ export default function SettingsScreen() {
                         accessibilityLabel="Report Bug"
                         hitSlop={theme.hitSlop}
                         style={({ pressed }) => ({
-                            width: 38, height: 38, borderRadius: 99,
+                            width: 42, height: 42, borderRadius: 99,
                             borderWidth: 1.5, borderColor: colors.strokeDim,
                             backgroundColor: colors.bgRaised,
                             justifyContent: 'center', alignItems: 'center',
@@ -444,17 +432,7 @@ export default function SettingsScreen() {
                             ...theme.shadow.gentle
                         })}
                     >
-                        <Svg viewBox="0 0 24 24" width={24} height={24} fill="none" stroke={colors.ink} strokeWidth={theme.strokeWidth.sw} strokeLinecap="round" strokeLinejoin="round">
-                            <Path d="M9 9v-1a3 3 0 0 1 6 0v1" />
-                            <Path d="M8 9h8a6 6 0 0 1 1 3v3a5 5 0 0 1 -10 0v-3a6 6 0 0 1 1 -3" />
-                            <Path d="M3 13l4 0" />
-                            <Path d="M17 13l4 0" />
-                            <Path d="M12 20l0 -6" />
-                            <Path d="M4 19l3.35 -2" />
-                            <Path d="M20 19l-3.35 -2" />
-                            <Path d="M4 7l3.75 2.4" />
-                            <Path d="M20 7l-3.75 2.4" />
-                        </Svg>
+                        <AppIcon name="bug" size={20} color={colors.ink} />
                     </Pressable>
 
                     <Pressable
@@ -462,7 +440,7 @@ export default function SettingsScreen() {
                         accessibilityLabel="Explore Features"
                         hitSlop={theme.hitSlop}
                         style={({ pressed }) => ({
-                            width: 38, height: 38, borderRadius: 99,
+                            width: 42, height: 42, borderRadius: 99,
                             borderWidth: 1.5, borderColor: colors.strokeDim,
                             backgroundColor: colors.bgRaised,
                             justifyContent: 'center', alignItems: 'center',
@@ -470,11 +448,7 @@ export default function SettingsScreen() {
                             ...theme.shadow.gentle
                         })}
                     >
-                        <Svg viewBox="0 0 24 24" width={24} height={24} fill="none" stroke={colors.ink} strokeWidth={theme.strokeWidth.sw} strokeLinecap="round" strokeLinejoin="round">
-                            <Path d="M12 12m-9 0a9 9 0 1 0 18 0a9 9 0 1 0 -18 0" />
-                            <Path d="M12 9v4" />
-                            <Path d="M12 16v.01" />
-                        </Svg>
+                        <AppIcon name="info" size={20} color={colors.ink} />
                     </Pressable>
                 </View>
             </View>
@@ -512,7 +486,7 @@ export default function SettingsScreen() {
                                 disabled={isDownloadingUpdate}
                                 style={{ backgroundColor: colors.accent, minWidth: 130, paddingHorizontal: 16, paddingVertical: 8, borderRadius: theme.radius.sm, alignItems: 'center' }}
                             >
-                                <Text style={{ color: colors.white, fontFamily: font.sansBold, fontVariant: ['tabular-nums'] }}>
+                                <Text style={{ color: colors.onAccent, fontFamily: font.sansBold, fontVariant: ['tabular-nums'] }}>
                                     {isDownloadingUpdate
                                         ? `${String(Math.round(downloadProgress * 100)).padStart(3, ' ')}% ${loc.settingsScreen.downloading}`
                                         : (updateInfo?.isReinstall ? loc.settingsScreen.reinstall : loc.settingsScreen.updateNow)}
@@ -565,7 +539,7 @@ export default function SettingsScreen() {
                             >
                                 <Text
                                     numberOfLines={1}
-                                    style={[s.modeText, { color: settings.nightMode === m ? (theme.isDark ? colors.bg : colors.white) : colors.inkMid }]}
+                                    style={[s.modeText, { color: settings.nightMode === m ? colors.onAccent : colors.inkMid }]}
                                 >
                                     {m === 'system' ? loc.settingsScreen.system : m === 'light' ? loc.settingsScreen.light : loc.settingsScreen.dark}
                                 </Text>
@@ -731,13 +705,7 @@ export default function SettingsScreen() {
                     >
                         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14, flex: 1 }}>
                             <View style={{ width: 38, height: 38, borderRadius: theme.radius.sm, backgroundColor: colors.accentBg, justifyContent: 'center', alignItems: 'center' }}>
-                                <Svg viewBox="0 0 24 24" width={22} height={22} fill="none" stroke={colors.accent} strokeWidth={theme.strokeWidth.sw} strokeLinecap="round" strokeLinejoin="round">
-                                    <Path d="M3 12a9 9 0 1 0 18 0a9 9 0 0 0 -18 0" />
-                                    <Path d="M3.6 9h16.8" />
-                                    <Path d="M3.6 15h16.8" />
-                                    <Path d="M11.5 3a17 17 0 0 0 0 18" />
-                                    <Path d="M12.5 3a17 17 0 0 1 0 18" />
-                                </Svg>
+                                <AppIcon name="globe" size={20} color={colors.accent} />
                             </View>
                             <View style={s.listContent}>
                                 <Text style={s.listLabel} numberOfLines={1}>{loc.settingsScreen.displayLanguage}</Text>
@@ -750,9 +718,7 @@ export default function SettingsScreen() {
                                     {currentLangOption.nativeName}
                                 </Text>
                             </View>
-                            <Svg viewBox="0 0 24 24" width={18} height={18} fill="none" stroke={colors.inkDim} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round">
-                                <Path d="M9 6l6 6l-6 6" />
-                            </Svg>
+                            <AppIcon name="chevronRight" size={18} color={colors.inkDim} />
                         </View>
                     </Pressable>
                 </View>
@@ -818,26 +784,26 @@ export default function SettingsScreen() {
                                         const key = tempKey.trim();
                                         if (key.length > 0) {
                                             if (key.length < 30 || !key.startsWith('AIza')) {
-                                                setSyncAlert({ visible: true, title: "Invalid Key Format", sub: "Gemini API keys typically start with 'AIza' and are around 39 characters long. Please check your key." });
+                                                setSyncAlert({ visible: true, title: loc.settingsScreen.invalidKeyFormat || "Invalid Key Format", sub: loc.settingsScreen.enterValidKey || "Please check your Gemini API key." });
                                                 return;
                                             }
                                             ai.setGeminiApiKey(key);
                                             setTempKey('');
-                                            setSyncAlert({ visible: true, title: "Key Saved", sub: "Your API key has been securely saved." });
+                                            setSyncAlert({ visible: true, title: loc.settingsScreen.keySaved || "Key Saved", sub: loc.settingsScreen.apiKeySavedToast || "Your API key has been securely saved." });
                                         }
                                     }}
                                 >
-                                    <Text style={{ fontFamily: font.sansSemi, color: colors.white, fontSize: 13, textAlign: 'center' }}>{loc.settingsScreen.save}</Text>
+                                    <Text style={{ fontFamily: font.sansSemi, color: colors.onAccent, fontSize: 13, textAlign: 'center' }}>{loc.settingsScreen.save}</Text>
                                 </Pressable>
                                 {ai.geminiApiKey ? (
                                     <Pressable
-                                        style={{ flex: 1, paddingVertical: 12, backgroundColor: colors.bgRaised, borderWidth: 1, borderColor: colors.stroke, borderRadius: theme.radius.sm, alignItems: 'center', justifyContent: 'center' }}
+                                        style={{ flex: 1, paddingVertical: 12, backgroundColor: colors.dangerBg, borderWidth: 1, borderColor: colors.danger, borderRadius: theme.radius.sm, alignItems: 'center', justifyContent: 'center' }}
                                         onPress={() => {
                                             ai.removeKey();
-                                            setSyncAlert({ visible: true, title: "Key Removed", sub: "Your API key has been removed." });
+                                            setSyncAlert({ visible: true, title: loc.settingsScreen.keyRemoved || "Key Removed", sub: loc.settingsScreen.apiKeyRemovedToast || "Your API key has been removed." });
                                         }}
                                     >
-                                        <Text style={{ fontFamily: font.sansSemi, color: '#FF5E5B', fontSize: 13, textAlign: 'center' }}>{loc.settingsScreen.remove}</Text>
+                                        <Text style={{ fontFamily: font.sansSemi, color: colors.danger, fontSize: 13, textAlign: 'center' }}>{loc.settingsScreen.remove}</Text>
                                     </Pressable>
                                 ) : null}
                             </View>
@@ -900,7 +866,7 @@ export default function SettingsScreen() {
                                                 style={{
                                                     fontSize: 11,
                                                     fontFamily: active ? font.sansBold : font.sansMed,
-                                                    color: active ? colors.white : colors.inkMid,
+                                                    color: active ? colors.onAccent : colors.inkMid,
                                                     textAlign: 'center',
                                                 }}
                                             >
@@ -914,7 +880,7 @@ export default function SettingsScreen() {
                             {/* Last Backup timestamp & quick status */}
                             <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: 10 }}>
                                 <Text style={{ fontFamily: font.sans, fontSize: 12, color: colors.inkDim }}>
-                                    {loc.settingsScreen.lastAutoBackup || 'Last Backup'}: {backupStore.lastAutoBackupTime ? new Date(backupStore.lastAutoBackupTime).toLocaleDateString(undefined, { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' }) : (loc.settingsScreen.never || 'Never')}
+                                    {loc.settingsScreen.lastAutoBackup || 'Last Backup'}: {backupStore.lastAutoBackupTime ? new Date(backupStore.lastAutoBackupTime).toLocaleDateString(toIntlLocale(settings.language), { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' }) : (loc.settingsScreen.never || 'Never')}
                                 </Text>
                             </View>
 
@@ -942,7 +908,7 @@ export default function SettingsScreen() {
                                         }
                                     }}
                                 >
-                                    <Text style={{ fontFamily: font.sansBold, color: colors.white, fontSize: 13, textAlign: 'center' }} numberOfLines={1} ellipsizeMode="tail">
+                                    <Text style={{ fontFamily: font.sansBold, color: colors.onAccent, fontSize: 13, textAlign: 'center' }} numberOfLines={1} ellipsizeMode="tail">
                                         {backupStore.isBackingUp ? (loc.settingsScreen.creatingBackup || 'Backing up...') : (loc.settingsScreen.backupNow || 'Backup Now')}
                                     </Text>
                                 </Pressable>
@@ -984,7 +950,7 @@ export default function SettingsScreen() {
                                     style={{ flex: 1, minHeight: 44, paddingHorizontal: 8, paddingVertical: 10, backgroundColor: colors.accent, borderRadius: theme.radius.md, alignItems: 'center', justifyContent: 'center' }}
                                     onPress={handleBackup}
                                 >
-                                    <Text style={{ fontFamily: font.sansSemi, color: colors.white, fontSize: 13, textAlign: 'center' }} numberOfLines={1} ellipsizeMode="tail">
+                                    <Text style={{ fontFamily: font.sansSemi, color: colors.onAccent, fontSize: 13, textAlign: 'center' }} numberOfLines={1} ellipsizeMode="tail">
                                         {loc.settingsScreen.exportBackup}
                                     </Text>
                                 </Pressable>
@@ -1004,17 +970,17 @@ export default function SettingsScreen() {
 
                             <View style={{ gap: 12 }}>
                                 <Pressable
-                                    style={{ paddingVertical: 12, backgroundColor: '#1DB760', borderRadius: theme.radius.md, alignItems: 'center' }}
+                                    style={{ paddingVertical: 12, minHeight: 44, backgroundColor: '#0F8A43', borderRadius: theme.radius.md, borderCurve: 'continuous', justifyContent: 'center', alignItems: 'center' }}
                                     onPress={() => Linking.openURL('upi://pay?pa=9479933411@nyes&pn=Aadarsh%20Lokhande&cu=INR')}
                                 >
-                                    <Text style={{ fontFamily: font.sansSemi, color: colors.white, fontSize: 13 }}>{loc.settingsScreen.supportUpi}</Text>
+                                    <Text style={{ fontFamily: font.sansSemi, color: '#FFFFFF', fontSize: 13 }}>{loc.settingsScreen.supportUpi}</Text>
                                 </Pressable>
 
                                 <Pressable
-                                    style={{ paddingVertical: 12, backgroundColor: '#FF5E5B', borderRadius: theme.radius.md, alignItems: 'center' }}
+                                    style={{ paddingVertical: 12, minHeight: 44, backgroundColor: '#C93B38', borderRadius: theme.radius.md, borderCurve: 'continuous', justifyContent: 'center', alignItems: 'center' }}
                                     onPress={() => Linking.openURL('https://ko-fi.com/aadarshlokhande')}
                                 >
-                                    <Text style={{ fontFamily: font.sansSemi, color: colors.white, fontSize: 13 }}>{loc.settingsScreen.supportKofi}</Text>
+                                    <Text style={{ fontFamily: font.sansSemi, color: '#FFFFFF', fontSize: 13 }}>{loc.settingsScreen.supportKofi}</Text>
                                 </Pressable>
                             </View>
                         </View>
@@ -1033,21 +999,14 @@ export default function SettingsScreen() {
                     >
                         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14, flex: 1 }}>
                             <View style={{ width: 38, height: 38, borderRadius: theme.radius.sm, backgroundColor: colors.accentBg, justifyContent: 'center', alignItems: 'center' }}>
-                                <Svg viewBox="0 0 24 24" width={22} height={22} fill="none" stroke={colors.accent} strokeWidth={theme.strokeWidth.sw} strokeLinecap="round" strokeLinejoin="round">
-                                    <Path d="M12 18l.01 0" />
-                                    <Path d="M9.172 15.172a4 4 0 0 1 5.656 0" />
-                                    <Path d="M6.343 12.343a8 8 0 0 1 11.314 0" />
-                                    <Path d="M3.515 9.515c4.686 -4.687 12.284 -4.687 16.97 0" />
-                                </Svg>
+                                <AppIcon name="wifi" size={20} color={colors.accent} />
                             </View>
                             <View style={s.listContent}>
                                 <Text style={s.listLabel}>{loc.settingsScreen.webShareTitle || 'Web Share Studio'}</Text>
                                 <Text style={s.listSub}>{loc.settingsScreen.webShareSub || 'Edit notes on your computer browser over Wi-Fi or Hotspot'}</Text>
                             </View>
                         </View>
-                        <Svg viewBox="0 0 24 24" width={18} height={18} fill="none" stroke={colors.inkDim} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round">
-                            <Path d="M9 6l6 6l-6 6" />
-                        </Svg>
+                        <AppIcon name="chevronRight" size={18} color={colors.inkDim} />
                     </Pressable>
                 </View>
 
@@ -1074,7 +1033,7 @@ export default function SettingsScreen() {
                         {loc.settingsScreen.aboutDeveloper}
                     </Text>
                     <Text style={{ fontFamily: font.sansBold, fontSize: 15, color: colors.accent, marginTop: 4 }}>
-                        Aadarsh Lokhande
+                        {loc.settingsScreen.developerNames || 'Aadarsh Lokhande'}
                     </Text>
                     <Text style={{ fontFamily: font.mono, fontSize: 10, color: colors.inkDim, marginTop: 12 }}>
                         {`SARAL LEKHAN PLUS ENGINE v${APP_VERSION}`}
@@ -1098,9 +1057,9 @@ export default function SettingsScreen() {
                     <View style={{ gap: 20 }}>
                         {[
                             { title: loc.featureDiscovery.sparkAi, desc: loc.featureDiscovery.sparkAiDesc },
-                            { title: loc.featureDiscovery.sync, desc: loc.featureDiscovery.syncDesc },
                             { title: loc.featureDiscovery.vault, desc: loc.featureDiscovery.vaultDesc },
                             { title: loc.featureDiscovery.editor, desc: loc.featureDiscovery.editorDesc },
+                            { title: loc.settingsScreen.webShareTitle, desc: loc.settingsScreen.webShareSub },
                         ].map((feat, i) => (
                             <View key={i} style={{ flexDirection: 'row', gap: 16 }}>
                                 <View style={{ flex: 1 }}>
@@ -1120,7 +1079,7 @@ export default function SettingsScreen() {
                 subtitle={syncAlert.sub}
                 onClose={() => setSyncAlert(prev => ({ ...prev, visible: false }))}
                 actions={[
-                    { label: "OK", style: "default", onPress: () => setSyncAlert(prev => ({ ...prev, visible: false })) }
+                    { label: loc.settingsScreen.ok || "OK", style: "default", onPress: () => setSyncAlert(prev => ({ ...prev, visible: false })) }
                 ]}
             />
 
@@ -1134,7 +1093,7 @@ export default function SettingsScreen() {
                 customContent={
                     <View style={{ height: 400 }}>
                         <ScrollView showsVerticalScrollIndicator={true} nestedScrollEnabled={true}>
-                            {APP_CHANGELOG.slice(0, 1).map((item, idx) => (
+                            {APP_CHANGELOG.slice(0, 5).map((item, idx) => (
                                 <View key={item.version} style={{ marginBottom: 24, borderBottomWidth: 0, paddingBottom: 16 }}>
                                     <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
                                         <Text style={{ fontFamily: font.sansBold, fontSize: 18, color: colors.accent }}>v{item.version}</Text>
@@ -1184,7 +1143,7 @@ export default function SettingsScreen() {
             <WebShareModal
                 visible={showWebShareModal}
                 onClose={() => setShowWebShareModal(false)}
-                onShowToast={(msg) => setSyncAlert({ visible: true, title: "Web Share Studio", sub: msg })}
+                onShowToast={(msg) => setSyncAlert({ visible: true, title: loc.settingsScreen.webShareTitle || "Web Share Studio", sub: msg })}
             />
             <LanguageSelectorModal
                 visible={showLanguageModal}

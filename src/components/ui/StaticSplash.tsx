@@ -1,5 +1,5 @@
 import React, { useEffect } from 'react';
-import { View, StyleSheet, Dimensions, Platform } from 'react-native';
+import { StyleSheet, Dimensions } from 'react-native';
 import Animated, { 
   useAnimatedStyle, 
   useSharedValue, 
@@ -19,7 +19,8 @@ interface StaticSplashProps {
 }
 
 export function StaticSplash({ themeId, isDark, onAnimationFinish }: StaticSplashProps) {
-  const theme = themes[themeId][isDark ? 'dark' : 'light'];
+  const themeEntry = themes[themeId] || themes.classic;
+  const theme = themeEntry[isDark ? 'dark' : 'light'];
   
   // Replicate native splash layout
   // Background: Match exactly what was in app.json for that theme, 

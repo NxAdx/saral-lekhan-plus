@@ -1,6 +1,7 @@
 import JSZip from 'jszip';
 import * as FileSystem from 'expo-file-system';
 import { useNotesStore } from '../store/notesStore';
+import { escapeHtml, plainTextToHtml } from './markdown';
 import { log } from './Logger';
 
 interface KeepLabel {
@@ -66,12 +67,17 @@ export async function importGoogleKeepZip(zipUri: string): Promise<ImportResult>
         
         let title = keepNote.title || '';
         let body = '';
-        // Determine type and extract content
+        // Determine type and extract clean RichEditor HTML
         if (keepNote.listContent && keepNote.listContent.length > 0) {
-          body = keepNote.listContent.map(item => `- [${item.isChecked ? 'x' : ' '}] ${item.text || ''}`).join('\n');
+          const itemsHtml = keepNote.listContent
+            .map((item) => {
+              const checkedAttr = item.isChecked ? ' checked' : '';
+              return `<li><input type="checkbox"${checkedAttr} /> ${escapeHtml(item.text || '')}</li>`;
+            })
+            .join('');
+          body = `<ul class="x-todo">${itemsHtml}</ul>`;
         } else if (keepNote.textContent) {
-          body = keepNote.textContent;
-          // Basic conversion to markdown if needed, but textContent is usually plain text
+          body = plainTextToHtml(keepNote.textContent);
         } else if (!title) {
           // Empty note (no title, no content)
           result.skipped++;

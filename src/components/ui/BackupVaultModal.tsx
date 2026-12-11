@@ -1,12 +1,12 @@
 import React, { useState } from 'react';
-import { Modal, View, Text, StyleSheet, Pressable, ScrollView, Alert } from 'react-native';
-import { Svg, Path } from 'react-native-svg';
+import { Modal, View, Text, StyleSheet, Pressable, ScrollView } from 'react-native';
 import * as Haptics from 'expo-haptics';
+import { AppIcon } from './AppIcon';
 import { useTheme } from '../../store/themeStore';
 import { useBackupStore } from '../../store/backupStore';
-import { BackupItem } from '../../services/backupService';
 import { strings } from '../../i18n/strings';
 import { useSettingsStore } from '../../store/settingsStore';
+import { toIntlLocale } from '../../utils/appLocale';
 
 interface BackupVaultModalProps {
   visible: boolean;
@@ -50,7 +50,7 @@ export const BackupVaultModal: React.FC<BackupVaultModalProps> = ({
       onClose();
     } else {
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
-      onShowToast(res.error || 'Restore failed', 'error');
+      onShowToast(res.error || loc.settingsScreen?.restoreFailed || 'Restore failed', 'error');
     }
   };
 
@@ -95,10 +95,7 @@ export const BackupVaultModal: React.FC<BackupVaultModalProps> = ({
           {/* Header */}
           <View style={styles.header}>
             <View style={[styles.iconWrap, { backgroundColor: colors.accentBg }]}>
-              <Svg viewBox="0 0 24 24" width={24} height={24} fill="none" stroke={colors.accent} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round">
-                <Path d="M12 3c7.2 0 9 1.8 9 9s-1.8 9 -9 9s-9 -1.8 -9 -9s1.8 -9 9 -9z" />
-                <Path d="M12 7v5l3 3" />
-              </Svg>
+              <AppIcon name="clock" size={24} color={colors.accent} />
             </View>
             <Text style={[styles.title, { color: colors.ink, fontFamily: font.sansBold }]}>
               {loc.settingsScreen?.backupVaultTitle || 'Backup Vault History'}
@@ -131,8 +128,8 @@ export const BackupVaultModal: React.FC<BackupVaultModalProps> = ({
                   onPress={() => handleRestore(confirmRestoreFile)}
                   disabled={isRestoring}
                 >
-                  <Text style={{ color: colors.white, fontFamily: font.sansBold, fontSize: 13 }}>
-                    {isRestoring ? (loc.editor?.thinking || 'Restoring...') : (loc.settingsScreen?.restoreNow || 'Confirm Restore')}
+                  <Text style={{ color: colors.onAccent, fontFamily: font.sansBold, fontSize: 13 }}>
+                    {isRestoring ? (loc.editor?.thinking || 'Thinking...') : (loc.settingsScreen?.restoreNow || 'Confirm Restore')}
                   </Text>
                 </Pressable>
               </View>
@@ -162,7 +159,15 @@ export const BackupVaultModal: React.FC<BackupVaultModalProps> = ({
                 >
                   <View style={styles.backupInfo}>
                     <Text style={[styles.backupDate, { color: colors.ink, fontFamily: font.sansBold }]}>
-                      {item.displayDate}
+                      {item.timestamp
+                        ? new Date(item.timestamp).toLocaleDateString(toIntlLocale(language), {
+                            month: 'short',
+                            day: 'numeric',
+                            year: 'numeric',
+                            hour: '2-digit',
+                            minute: '2-digit',
+                          })
+                        : item.displayDate}
                     </Text>
                     <Text style={[styles.backupMeta, { color: colors.inkDim, fontFamily: font.mono }]}>
                       {formatBytes(item.sizeBytes)} • SQLite
@@ -176,11 +181,7 @@ export const BackupVaultModal: React.FC<BackupVaultModalProps> = ({
                       onPress={() => handleShare(item.filename)}
                       hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
                     >
-                      <Svg viewBox="0 0 24 24" width={16} height={16} fill="none" stroke={colors.inkMid} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round">
-                        <Path d="M4 12v6a2 2 0 0 0 2 2h12a2 2 0 0 0 2 -2v-6" />
-                        <Path d="M16 6l-4 -4l-4 4" />
-                        <Path d="M12 2v13" />
-                      </Svg>
+                      <AppIcon name="upload" size={16} color={colors.inkMid} />
                     </Pressable>
 
                     {/* Restore */}
@@ -199,13 +200,7 @@ export const BackupVaultModal: React.FC<BackupVaultModalProps> = ({
                       onPress={() => handleDelete(item.filename)}
                       hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
                     >
-                      <Svg viewBox="0 0 24 24" width={16} height={16} fill="none" stroke={colors.inkDim} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round">
-                        <Path d="M4 7l16 0" />
-                        <Path d="M10 11l0 6" />
-                        <Path d="M14 11l0 6" />
-                        <Path d="M5 7l1 12a2 2 0 0 0 2 2h8a2 2 0 0 0 2 -2l1 -12" />
-                        <Path d="M9 7v-3a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v3" />
-                      </Svg>
+                      <AppIcon name="trash" size={16} color={colors.danger} />
                     </Pressable>
                   </View>
                 </View>

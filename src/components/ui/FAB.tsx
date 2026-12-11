@@ -1,8 +1,8 @@
 import React from 'react';
 import { StyleSheet, Pressable } from 'react-native';
-import { Svg, Path } from 'react-native-svg';
 import Animated, { useAnimatedStyle, useSharedValue, withSpring, withTiming } from 'react-native-reanimated';
 import { useTheme } from '../../store/themeStore';
+import { AppIcon } from './AppIcon';
 
 interface FABProps {
   onPress: () => void;
@@ -43,16 +43,14 @@ export function FAB({ onPress, testID }: FABProps) {
           backgroundColor: colors.accent,
           borderColor: colors.accentDark,
           borderRadius: 99,
+          borderCurve: 'continuous',
           ...shadow.soft,
           shadowColor: colors.shadow,
         },
         animStyle
       ]}
     >
-      <Svg viewBox="0 0 24 24" width={24} height={24} fill="none" stroke={colors.white} strokeWidth={theme.strokeWidth?.sw ?? 2} strokeLinecap="round" strokeLinejoin="round">
-        <Path d="M12 5l0 14" />
-        <Path d="M5 12l14 0" />
-      </Svg>
+      <AppIcon name="plus" size={24} color={colors.onAccent} />
     </AnimatedPressable>
   );
 }

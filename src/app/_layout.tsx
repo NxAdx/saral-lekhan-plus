@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { AppState, useColorScheme, View, StyleSheet, I18nManager, Text, TextInput } from 'react-native';
+import { AppState, useColorScheme, I18nManager, Text, TextInput } from 'react-native';
 
 try {
   if (I18nManager.isRTL) {
@@ -36,8 +36,8 @@ import { useAiStore } from '../store/aiStore';
 import { useNotesStore } from '../store/notesStore';
 import { useBackupStore } from '../store/backupStore';
 import { useRuntimeUxFlagsStore } from '../store/runtimeUxFlagsStore';
-import { glanceService } from '../services/glanceService';
 import { log } from '../utils/Logger';
+import { getExternalLocaleOverride, syncNativeLocale } from '../utils/appLocale';
 import { shallow } from 'zustand/shallow';
 
 // Keep the splash screen visible while we fetch resources
@@ -70,6 +70,20 @@ export function RootLayout(props: any) {
     return () => unsub();
   }, []);
 
+  // Keep native Android locale synchronized with selected language
+  useEffect(() => {
+    if (!isSettingsHydrated) return;
+    const syncLocale = async () => {
+      const osOverride = await getExternalLocaleOverride();
+      if (osOverride && osOverride !== useSettingsStore.getState().language) {
+        useSettingsStore.setState({ language: osOverride, hasUserChosenLanguage: true });
+        return;
+      }
+      await syncNativeLocale(useSettingsStore.getState().language, false);
+    };
+    syncLocale();
+  }, [isSettingsHydrated]);
+
   // HYPER-INSTANT: Hydrate store from native pre-load props immediately
   useMemo(() => {
     if (props?.initialNotes) {
@@ -99,7 +113,8 @@ export function RootLayout(props: any) {
   });
 
   const isDark = nightMode === 'dark' || (nightMode === 'system' && systemColor === 'dark');
-  const finalBgColor = themes[themeId][isDark ? 'dark' : 'light'].bg;
+  const activePalette = themes[themeId] || themes.classic;
+  const finalBgColor = activePalette[isDark ? 'dark' : 'light'].bg;
   const coreReady = !!rootNavigationState;
 
   // FIVE-POINT SYNC: Wait for EVERYTHING before hiding the NATIVE splash
@@ -138,19 +153,20 @@ export function RootLayout(props: any) {
       if (nextAppState === 'background' || nextAppState === 'inactive') {
         useAuthStore.getState().lockApp();
       } else if (nextAppState === 'active') {
-        useSettingsStore.getState().syncDeviceLanguageIfDefault();
+        getExternalLocaleOverride().then((osOverride) => {
+          if (osOverride && osOverride !== useSettingsStore.getState().language) {
+            useSettingsStore.setState({ language: osOverride, hasUserChosenLanguage: true });
+          } else {
+            useSettingsStore.getState().syncDeviceLanguageIfDefault();
+            syncNativeLocale(useSettingsStore.getState().language, false);
+          }
+        });
         useBackupStore.getState().checkAndRunAutoBackup().catch((e) => log.error('AutoBackup Foreground', e as any));
       }
     });
 
-    const glanceSub = glanceService.onMarkDone((noteId) => {
-      log.info('Glance note marked done from notification', { noteId });
-      useNotesStore.getState().deleteNote(noteId);
-    });
-
     return () => {
       subscription.remove();
-      glanceSub?.remove();
     };
   }, []);
 
@@ -172,8 +188,7 @@ export function RootLayout(props: any) {
         <Stack screenOptions={{ headerShown: false, animation: 'fade' }}>
           <Stack.Screen name="(main)" options={{ headerShown: false }} />
           <Stack.Screen name="editor/[id]" options={{ presentation: 'transparentModal', animation: 'slide_from_bottom' }} />
-          <Stack.Screen name="trash" options={{ presentation: 'modal', animation: 'slide_from_right' }} />
-          <Stack.Screen name="settings" options={{ presentation: 'modal', animation: 'slide_from_right' }} />
+          <Stack.Screen name="editor/new" options={{ presentation: 'transparentModal', animation: 'slide_from_bottom' }} />
         </Stack>
         <LockScreen />
         <ToastPill />

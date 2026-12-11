@@ -1,24 +1,23 @@
 import React, { useEffect } from 'react';
-import { View, Text, StyleSheet, Platform, StatusBar } from 'react-native';
+import { View, Text, StyleSheet } from 'react-native';
 import Animated, { 
     useAnimatedStyle, 
     useSharedValue, 
     withSpring, 
     withTiming, 
     runOnJS,
-    withSequence,
     withDelay
 } from 'react-native-reanimated';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useToastStore } from '../../store/toastStore';
 import { useTheme } from '../../store/themeStore';
-import { useTypography } from '../../store/typographyStore';
-import { Svg, Path } from 'react-native-svg';
+import { AppIcon } from './AppIcon';
 
 export function ToastPill() {
     const { visible, message, type, hideToast } = useToastStore();
     const theme = useTheme();
-    const typeDef = useTypography();
-    const { colors, font, radius, shadow } = theme;
+    const insets = useSafeAreaInsets();
+    const { colors, font, shadow } = theme;
 
     const translateY = useSharedValue(-100);
     const opacity = useSharedValue(0);
@@ -47,29 +46,21 @@ export function ToastPill() {
 
     let iconColor = colors.inkMid;
     if (type === 'success') {
-        iconColor = colors.accent;
+        iconColor = colors.success;
     } else if (type === 'error') {
-        iconColor = '#E53E3E';
+        iconColor = colors.danger;
     }
 
-    const paddingTop = Platform.OS === 'android' ? (StatusBar.currentHeight ?? 24) + 16 : 60;
+    const paddingTop = Math.max(insets.top, 16) + 12;
 
     return (
         <Animated.View style={[styles.container, { top: paddingTop }, animatedStyle]} pointerEvents="none">
             <View style={[styles.pill, { backgroundColor: colors.bgRaised, borderColor: colors.strokeDim, ...shadow.gentle, shadowColor: colors.shadow }]}>
-                {type === 'success' ? (
-                    <Svg viewBox="0 0 24 24" width={18} height={18} fill="none" stroke={iconColor} strokeWidth={theme.strokeWidth.sw} strokeLinecap="round" strokeLinejoin="round">
-                        <Path d="M20 6L9 17l-5-5" />
-                    </Svg>
-                ) : type === 'error' ? (
-                    <Svg viewBox="0 0 24 24" width={18} height={18} fill="none" stroke={iconColor} strokeWidth={theme.strokeWidth.sw} strokeLinecap="round" strokeLinejoin="round">
-                        <Path d="M12 8v4M12 16h.01M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0z" />
-                    </Svg>
-                ) : (
-                    <Svg viewBox="0 0 24 24" width={18} height={18} fill="none" stroke={iconColor} strokeWidth={theme.strokeWidth.sw} strokeLinecap="round" strokeLinejoin="round">
-                        <Path d="M12 16v-4M12 8h.01M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0z" />
-                    </Svg>
-                )}
+                <AppIcon
+                    name={type === 'success' ? 'check' : type === 'error' ? 'alertCircle' : 'infoCircle'}
+                    size={18}
+                    color={iconColor}
+                />
                 <Text style={[styles.text, { color: colors.ink, fontFamily: font.sansSemi }]} numberOfLines={2}>
                     {message}
                 </Text>

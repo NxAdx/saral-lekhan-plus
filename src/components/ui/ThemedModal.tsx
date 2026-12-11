@@ -37,6 +37,7 @@ export const ThemedModal = ({ visible, title, subtitle, onClose, actions, custom
             maxWidth: 400,
             backgroundColor: colors.bgRaised,
             borderRadius: radius.lg,
+            borderCurve: 'continuous',
             borderWidth: 1,
             borderColor: colors.strokeDim,
             overflow: 'hidden',
@@ -74,6 +75,7 @@ export const ThemedModal = ({ visible, title, subtitle, onClose, actions, custom
             paddingVertical: 14,
             paddingHorizontal: 20,
             borderRadius: radius.md,
+            borderCurve: 'continuous',
             backgroundColor: colors.bgDeep,
             borderWidth: 1.5,
             borderColor: colors.stroke,
@@ -86,8 +88,8 @@ export const ThemedModal = ({ visible, title, subtitle, onClose, actions, custom
             borderColor: colors.strokeDim,
         },
         btnDestructive: {
-            backgroundColor: colors.accentBg,
-            borderColor: colors.accent,
+            backgroundColor: colors.dangerBg,
+            borderColor: colors.danger,
         },
         btnLabel: {
             ...type.labelMedium,
@@ -98,7 +100,7 @@ export const ThemedModal = ({ visible, title, subtitle, onClose, actions, custom
             color: colors.inkMid,
         },
         btnLabelDestructive: {
-            color: theme.isDark ? colors.white : '#FFFFFF',
+            color: colors.danger,
         }
     }), [colors, font, radius, shadow, subtitle, type]);
 

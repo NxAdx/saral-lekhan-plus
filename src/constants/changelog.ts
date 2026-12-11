@@ -22,23 +22,51 @@ export interface ChangelogItem {
 export const APP_CHANGELOG: ChangelogItem[] = [
     {
         version: "2.19.32",
-        date: "2026-11-05",
+        date: "2026-12-11",
         title: {
-            en: "Mononote Minimalist Theme & Glance Lock Screen Integration",
-            hi: "मोनोनोट मिनिमलिस्ट थीम और ग्लांस लॉक स्क्रीन एकीकरण",
+            en: "Production Polish, Native Locale Sync & Unified UI",
+            hi: "प्रोडक्शन सुधार, नेटिव भाषा सिंक और एकीकृत UI",
+            mr: "प्रोडक्शन सुधारणा, नेटिव्ह भाषा सिंक आणि एकसंध UI",
+            bn: "প্রোডাকশন উন্নতি, নেটিভ ভাষা সিঙ্ক ও ইউনিফায়েড UI",
+            ta: "உற்பத்தி மேம்பாடு, நேட்டிவ் மொழி ஒத்திசைவு மற்றும் ஒருங்கிணைந்த UI",
+            te: "ప్రొడక్షన్ స్థిరత్వం, నేటివ్ భాషా సింక్ మరియు ఏకీకృత UI",
         },
         changes: {
             en: [
-                "Theme: Added dedicated Mononote theme with warm off-white, pure OLED dark mode, and high-contrast minimal aesthetics across the entire app.",
-                "Glance Note: Integrated native Android ongoing lock screen notifications with 1-tap Done and Dismiss actions directly from the editor header.",
-                "UI/UX: Removed fragmented editor mode toggles in favor of the seamless full-app Mononote theme experience.",
-                "Contrast: Optimized action buttons and badges for flawless contrast in both light and dark minimalist modes."
+                "Language & Context Menus: Added native Android locale synchronization so editor selection menus, copy/paste actions, and date formats follow your chosen app language across all 6 scripts.",
+                "Unified Design System: Consolidated vector icons on a consistent 2px stroke weight, fixed light-mode modal destructive contrast, and synced accent text readability across all 11 themes.",
+                "Editor & Export: Added true HTML-to-Markdown (.md) export, multi-script TTS language detection, viewport-safe selection toolbar clamping, and rich Google Keep checklist imports.",
+                "Stability: Removed experimental Mononote/Glance clutter, stale sync relics, and enforced edge-to-edge safe area insets."
             ],
             hi: [
-                "थीम: पूरे ऐप में वार्म ऑफ-व्हाइट, प्योर OLED डार्क मोड और हाई-कंट्रास्ट मिनिमल लुक के साथ समर्पित मोनोनोट थीम जोड़ी गई।",
-                "ग्लांस नोट: एडिटर हेडर से सीधे 1-टैप डन और डिसमिस क्रियाओं के साथ नेटिव एंड्रॉइड लॉक स्क्रीन नोटिफिकेशन जोड़ा गया।",
-                "UI/UX: निर्बाध फुल-ऐप मोनोनोट थीम अनुभव के लिए एडिटर मोड टॉगल को हटाया गया।",
-                "कंट्रास्ट: लाइट और डार्क दोनों मोड्स में उत्कृष्ट पठनीयता के लिए बटन और बैज को अनुकूलित किया गया।"
+                "भाषा और कॉन्टेक्स्ट मेनू: नेटिव एंड्रॉइड लोकेल सिंक जोड़ा गया ताकि सभी 6 भाषाओं में एडिटर सेलेक्शन मेनू, कॉपी/पेस्ट और तारीखें चुनी गई भाषा में दिखें।",
+                "एकीकृत डिज़ाइन: सभी आइकनों को 2px स्ट्रोक में एकीकृत किया गया, मोडल बटन कंट्रास्ट ठीक किया गया और सभी 11 थीम में पठनीयता बढ़ाई गई।",
+                "एडिटर और निर्यात: सही HTML-से-Markdown (.md) निर्यात, बहुभाषी TTS पहचान और बेहतर Google Keep चेकलिस्ट आयात जोड़ा गया।",
+                "स्थिरता: प्रयोगात्मक मोनोनोट/ग्लांस तत्व और पुराने सिंक कोड हटाकर सेफ-एरिया इनसेट्स लागू किए गए।"
+            ],
+            mr: [
+                "भाषा आणि कॉन्टेक्स्ट मेनू: नेटिव्ह अँड्रॉइड लोकेल सिंक जोडले ज्यामुळे एडिटर निवड मेनू, कॉपी/पेस्ट आणि तारखा निवडलेल्या भाषेत दिसतात.",
+                "एकसंध डिझाइन: सर्व आयकॉन 2px स्ट्रोकमध्ये एकत्रित केले आणि सर्व 11 थीममध्ये बटन कॉन्ट्रास्ट सुधारला.",
+                "एडिटर आणि निर्यात: अचूक Markdown (.md) निर्यात, बहुभाषिक TTS आणि Google Keep चेकलिस्ट आयात सुधारले.",
+                "स्थिरता: प्रायोगिक मोनोनोट/ग्लान्स आणि अनावश्यक कोड काढून सेफ-एरिया इनसेट्स लागू केले."
+            ],
+            bn: [
+                "ভাষা ও কনটেক্সট মেনু: নেটিভ অ্যান্ড্রয়েড লোকেল সিঙ্ক যুক্ত করা হয়েছে যাতে এডিটর মেনু ও তারিখ আপনার নির্বাচিত ভাষায় দেখায়।",
+                "ডিজাইন সিস্টেম: সব আইকন 2px স্ট্রোকে একীভূত করা হয়েছে এবং সব ১১টি থিমে বাটনের কনট্রাস্ট ঠিক করা হয়েছে।",
+                "এডিটর ও রপ্তানি: সঠিক Markdown (.md) রপ্তানি, বহুভাষিক TTS এবং Google Keep চেকলিস্ট আমদানি উন্নত করা হয়েছে।",
+                "স্থায়িত্ব: পরীক্ষামূলক মোনোনোট/গ্ল্যান্স অংশ সরিয়ে নিরাপদ সেফ-এরিয়া ইনসেট প্রয়োগ করা হয়েছে।"
+            ],
+            ta: [
+                "மொழி ஒத்திசைவு: எடிட்டர் தேர்வு மெனுக்கள் மற்றும் தேதிகள் தேர்ந்தெடுத்த மொழியில் தோன்ற நேட்டிவ் ஆண்ட்ராய்டு லொகேல் சிங்க் சேர்க்கப்பட்டது.",
+                "ஒருங்கிணைந்த UI: அனைத்து ஐகான்களும் 2px கோட்டுடன் ஒருங்கிணைக்கப்பட்டு 11 தீம்களிலும் தெளிவான மாறுபாடு சரி செய்யப்பட்டது.",
+                "எடிட்டர் & ஏற்றுமதி: துல்லியமான Markdown (.md) ஏற்றுமதி, பன்மொழி TTS மற்றும் Google Keep சரிபார்ப்பு பட்டியல் இறக்குமதி மேம்படுத்தப்பட்டது.",
+                "நிலைத்தன்மை: தேவையற்ற சோதனைக் கூறுகள் நீக்கப்பட்டு safe-area இடைவெளிகள் சீராக்கப்பட்டன."
+            ],
+            te: [
+                "భాష మరియు మెనూలు: ఎడిటర్ ఎంపిక మెనూలు మరియు తేదీలు ఎంచుకున్న భాషలో కనిపించడానికి నేటివ్ ఆండ్రాయిడ్ లోకేల్ సింక్ జోడించబడింది.",
+                "ఏకీకృత UI: అన్ని ఐకాన్లు 2px స్ట్రోక్‌తో ఏకీకృతం చేయబడి 11 థీమ్‌లలో స్పష్టమైన కాంట్రాస్ట్ సరిచేయబడింది.",
+                "ఎడిటర్ & ఎగుమతి: ఖచ్చితమైన Markdown (.md) ఎగుమతి, బహుభాషా TTS మరియు Google Keep చెక్‌లిస్ట్ దిగుమతి మెరుగుపరచబడ్డాయి.",
+                "స్థిరత్వం: అనవసరమైన ప్రయోగాత్మక ఫీచర్లు తొలగించబడి safe-area ఇన్‌సెట్‌లు అమలు చేయబడ్డాయి."
             ]
         }
     },

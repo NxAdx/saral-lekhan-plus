@@ -1,11 +1,11 @@
 import { useMemo } from 'react';
 import { Platform, useColorScheme } from 'react-native';
 import { shallow } from 'zustand/shallow';
-import { sharedTokens, themes } from '../tokens';
+import { sharedTokens, themes, SemanticThemeColors, getContrastTextColor } from '../tokens';
 import { useSettingsStore } from './settingsStore';
 
 type ThemeValue = {
-    colors: (typeof themes)[keyof typeof themes]['light'];
+    colors: SemanticThemeColors;
     spacing: typeof sharedTokens.spacing;
     radius: typeof sharedTokens.radius;
     shadow: typeof sharedTokens.shadow;
@@ -84,18 +84,33 @@ export const useTheme = () => {
         : nightMode === 'dark';
 
     // Drive colors
-    const colors = useMemo(() => {
+    const colors = useMemo<SemanticThemeColors>(() => {
         const themeEntry = themes[themeId] || themes.classic;
-        const c = { ...(isDark ? themeEntry.dark : themeEntry.light) };
-        
+        const base = isDark ? themeEntry.dark : themeEntry.light;
+
+        const c = {
+            ...base,
+            onAccent: getContrastTextColor(base.accent),
+            danger: isDark ? '#F87171' : '#991B1B',
+            dangerBg: isDark ? '#3A1619' : '#FEE2E2',
+            onDanger: '#FFFFFF',
+            success: isDark ? '#34D399' : '#047857',
+            successBg: isDark ? '#0E2E24' : '#D1FAE5',
+            warning: isDark ? '#FBBF24' : '#B45309',
+            warningBg: isDark ? '#2E210A' : '#FEF3C7',
+            info: isDark ? '#38BDF8' : '#0369A1',
+            infoBg: isDark ? '#0E2636' : '#E0F2FE',
+        };
+
         if (highContrast) {
             c.inkDim = isDark ? '#F5F5F5' : '#111111';
             c.inkMid = isDark ? '#FAFAFA' : '#0A0A0A';
             c.ink = isDark ? '#FFFFFF' : '#000000';
             c.stroke = isDark ? '#888888' : '#777777';
             c.strokeDim = isDark ? '#666666' : '#999999';
+            c.danger = isDark ? '#FCA5A5' : '#7F1D1D';
         }
-        
+
         return c;
     }, [themeId, isDark, highContrast]);
 

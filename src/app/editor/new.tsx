@@ -5,18 +5,20 @@ import {
 } from 'react-native';
 import Animated, { FadeInDown, FadeOutDown, useAnimatedStyle, withTiming, useSharedValue } from 'react-native-reanimated';
 import { useRouter } from 'expo-router';
-import { actions, RichEditor, RichToolbar } from 'react-native-pell-rich-editor';
+import { RichEditor } from 'react-native-pell-rich-editor';
 import { useNotesStore } from '../../store/notesStore';
 import { useTheme } from '../../store/themeStore';
 import { useSettingsStore } from '../../store/settingsStore';
 import { strings } from '../../i18n/strings';
-import { Svg, Path, Circle, Rect } from 'react-native-svg';
+import { AppIcon } from '../../components/ui/AppIcon';
 import { wordCount, markdownToHtml, stripMarkdown } from '../../utils/markdown';
 import { useAiStore } from '../../store/aiStore';
 import { AiService } from '../../services/aiService';
 import { ThemedModal } from '../../components/ui/ThemedModal';
 import { SparkLoadingModal } from '../../components/ui/SparkLoadingModal';
 import { TableBuilderModal } from '../../components/ui/TableBuilderModal';
+import { FloatingSelectionBar, SelectionRect } from '../../components/editor/FloatingSelectionBar';
+import { EditorFooterToolbar } from '../../components/editor/EditorFooterToolbar';
 import { useTypography } from '../../store/typographyStore';
 import * as Speech from 'expo-speech';
 import { SparkGenerationPhase } from '../../types/spark';
@@ -29,6 +31,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useRichEditorViewport } from '../../hooks/useRichEditorViewport';
 import { useFooterMeasurement } from '../../hooks/useFooterMeasurement';
 import { useToastStore } from '../../store/toastStore';
+import { toBcp47Tag, toIntlLocale, detectSpeechLocale } from '../../utils/appLocale';
 
 export default function NewNoteScreen() {
   const router = useRouter();
@@ -45,7 +48,6 @@ export default function NewNoteScreen() {
   const [title, setTitle] = useState('');
   const [tag, setTag] = useState('');
   const [isPinned, setIsPinned] = useState(false);
-  const [isGlance, setIsGlance] = useState(false);
   const [bodyText, setBodyText] = useState(''); // Text representation for word count
   const [editorOffset, setEditorOffset] = useState(0);
 
@@ -69,7 +71,7 @@ export default function NewNoteScreen() {
   const [appAlert, setAppAlert] = useState<{ visible: boolean; title: string; subtitle: string }>({ visible: false, title: '', subtitle: '' });
   const noteId = useRef<number | null>(null);
   const [isSpeaking, setIsSpeaking] = useState(false);
-  const [selectionRect, setSelectionRect] = useState<{top: number, left: number, width: number, height: number} | null>(null);
+  const [selectionRect, setSelectionRect] = useState<SelectionRect | null>(null);
 
   useEffect(() => {
     return () => {
@@ -86,8 +88,7 @@ export default function NewNoteScreen() {
       
       let langToUse: string | undefined = undefined;
       if (settings.ttsLanguage === 'auto') {
-        const hasHindi = /[\u0900-\u097F]/.test(textToSpeak);
-        langToUse = hasHindi ? 'hi-IN' : 'en-US';
+        langToUse = detectSpeechLocale(textToSpeak, settings.language);
       } else if (settings.ttsLanguage !== 'system') {
         langToUse = settings.ttsLanguage;
       }
@@ -119,6 +120,7 @@ export default function NewNoteScreen() {
   } = useRichEditorViewport(260, Math.max(footerHeight, 140));
   const editorListBreakoutScript = useMemo(() => `
     (function() {
+      document.documentElement.lang = ${JSON.stringify(toBcp47Tag(settings.language))};
       if (window.__breakoutListenerAdded) return;
       window.__breakoutListenerAdded = true;
       document.addEventListener('beforeinput', function(e) {
@@ -235,20 +237,16 @@ export default function NewNoteScreen() {
     const html = await richText.current?.getContentHtml();
     if (title.trim() || (html && html.trim())) {
       if (noteId.current) {
-        updateNote(noteId.current, { title: title.trim(), body: html || '', tag: tag.trim(), is_glance: isGlance });
-        useNotesStore.getState().setGlancePinnedNote(noteId.current, isGlance);
+        updateNote(noteId.current, { title: title.trim(), body: html || '', tag: tag.trim() });
       } else {
-        const id = addNote({ title: title.trim(), body: html || '', tag: tag.trim(), pinned: isPinned, is_glance: isGlance });
+        const id = addNote({ title: title.trim(), body: html || '', tag: tag.trim(), pinned: isPinned });
         noteId.current = id;
-        if (isGlance) {
-          useNotesStore.getState().setGlancePinnedNote(id, true);
-        }
       }
       setIsDirty(false);
     }
     Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
     useToastStore.getState().showToast(loc.editor?.savedSubtitle || 'Note saved', 'success');
-  }, [title, tag, bodyText, isPinned, isGlance, updateNote, addNote, loc]);
+  }, [title, tag, bodyText, isPinned, updateNote, addNote, loc]);
 
   const handleDone = useCallback(async () => {
     Keyboard.dismiss();
@@ -303,8 +301,8 @@ export default function NewNoteScreen() {
     } catch (error: any) {
       setAppAlert({
         visible: true,
-        title: 'Image Error',
-        subtitle: error?.message || 'Could not load the selected image.',
+        title: loc.editor?.imageError || 'Image Error',
+        subtitle: error?.message || loc.editor?.aiLoadingError || 'Could not load the selected image.',
       });
     }
   };
@@ -396,7 +394,7 @@ export default function NewNoteScreen() {
       didSucceed = true;
     } catch (e: any) {
       setGenerationPhase('error');
-      setAppAlert({ visible: true, title: "Spark AI Error", subtitle: e.message || "Failed to generate title." });
+      setAppAlert({ visible: true, title: loc.editor?.sparkAiErrorTitle || "Spark AI Error", subtitle: e.message || loc.editor?.aiLoadingError });
     } finally {
       finishGeneration(didSucceed ? 'done' : 'error');
     }
@@ -418,7 +416,7 @@ export default function NewNoteScreen() {
       didSucceed = true;
     } catch (e: any) {
       setGenerationPhase('error');
-      setAppAlert({ visible: true, title: "Spark AI Error", subtitle: e.message || "Failed to summarize note." });
+      setAppAlert({ visible: true, title: loc.editor?.sparkAiErrorTitle || "Spark AI Error", subtitle: e.message || loc.editor?.aiLoadingError });
     } finally {
       finishGeneration(didSucceed ? 'done' : 'error');
     }
@@ -440,7 +438,7 @@ export default function NewNoteScreen() {
       didSucceed = true;
     } catch (e: any) {
       setGenerationPhase('error');
-      setAppAlert({ visible: true, title: "Spark AI Error", subtitle: e.message || "Failed to generate content." });
+      setAppAlert({ visible: true, title: loc.editor?.sparkAiErrorTitle || "Spark AI Error", subtitle: e.message || loc.editor?.aiLoadingError });
     } finally {
       finishGeneration(didSucceed ? 'done' : 'error');
     }
@@ -461,25 +459,26 @@ export default function NewNoteScreen() {
       didSucceed = true;
     } catch (e: any) {
       setGenerationPhase('error');
-      setAppAlert({ visible: true, title: "Spark AI Error", subtitle: e.message || "Failed to format content." });
+      setAppAlert({ visible: true, title: loc.editor?.sparkAiErrorTitle || "Spark AI Error", subtitle: e.message || loc.editor?.aiLoadingError });
     } finally {
       finishGeneration(didSucceed ? 'done' : 'error');
     }
   };
 
   const s = useMemo(() => StyleSheet.create({
-    root: { flex: 1, backgroundColor: colors.bg, paddingTop: Platform.OS === 'android' ? (StatusBar.currentHeight ?? 24) : 44 },
-    header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 16, paddingVertical: 12, borderBottomWidth: 1, borderBottomColor: colors.strokeDim + '44' },
-    circleBtn: { width: 38, height: 38, borderRadius: 19, borderWidth: 1.5, borderColor: colors.stroke, backgroundColor: colors.bgRaised, justifyContent: 'center', alignItems: 'center', ...shadow.gentle, shadowColor: colors.shadow },
+    root: { flex: 1, backgroundColor: colors.bg, paddingTop: Math.max(insets.top, 20) },
+    header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 16, paddingVertical: 12, borderBottomWidth: 1, borderBottomColor: colors.strokeDim },
+    circleBtn: { width: 40, height: 40, borderRadius: 20, borderWidth: 1.5, borderColor: colors.stroke, backgroundColor: colors.bgRaised, justifyContent: 'center', alignItems: 'center', ...shadow.gentle, shadowColor: colors.shadow },
     circleBtnActive: { backgroundColor: colors.accent, borderColor: colors.accentDark },
     headerMid: { flex: 1, alignItems: 'center', paddingHorizontal: 4 },
     headerDate: { fontFamily: font.mono, fontSize: 11, color: colors.inkDim },
     headerRight: { flexDirection: 'row', alignItems: 'center', gap: 10, flexShrink: 0 },
     doneBtn: {
-      height: 38,
-      minWidth: 68,
+      height: 40,
+      minWidth: 72,
       paddingHorizontal: 16,
       borderRadius: radius.pill,
+      borderCurve: 'continuous',
       backgroundColor: colors.accent,
       justifyContent: 'center',
       alignItems: 'center',
@@ -492,7 +491,7 @@ export default function NewNoteScreen() {
     doneBtnText: {
       fontFamily: font.sansBold,
       fontSize: 13,
-      color: theme.isDark ? colors.bg : colors.white,
+      color: colors.onAccent,
       textAlign: 'center',
       textAlignVertical: 'center',
     },
@@ -543,45 +542,9 @@ export default function NewNoteScreen() {
     },
     tagHash: { fontFamily: font.mono, fontSize: 14, color: colors.accent, marginRight: 4 },
     tagInput: { ...type.bodyLarge, fontFamily: font.sans, color: colors.inkMid, flex: 1, padding: 0 },
+  }), [colors, font, insets.top, radius, shadow, theme.fontSize, type.bodyLarge, settings.language]);
 
-    bottomControls: {
-      backgroundColor: colors.bg,
-      borderTopWidth: 1,
-      borderTopColor: colors.strokeDim,
-      paddingBottom: Math.max(insets.bottom, 8),
-    },
-    bottomActions: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      justifyContent: 'space-between',
-      paddingHorizontal: 16,
-      paddingVertical: 10,
-    },
-    bottomBar: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 20, paddingTop: 10, backgroundColor: colors.bg, borderTopWidth: 1, borderTopColor: colors.strokeDim },
-    bottomBarText: { ...type.labelMedium, fontFamily: font.mono, color: colors.inkDim },
-
-    // Toolbar custom
-    toolbarRoot: {
-      backgroundColor: colors.bgRaised,
-      borderTopWidth: 1.5,
-      borderTopColor: colors.stroke,
-      paddingHorizontal: 6,
-      paddingTop: 0,
-      paddingBottom: 4,
-      height: 44,
-    },
-    toolbarItem: {
-      height: 36,
-      minHeight: 36,
-      borderRadius: 10,
-      alignItems: 'center',
-      justifyContent: 'center',
-      marginHorizontal: 2,
-      marginVertical: 0,
-    },
-  }), [colors, font, insets.bottom, radius, shadow, theme.fontSize, type.bodyLarge, type.labelMedium, settings.language]);
-
-  const dateStr = new Date().toLocaleDateString('en-IN', { day: 'numeric', month: 'short' }).toUpperCase();
+  const dateStr = new Date().toLocaleDateString(toIntlLocale(settings.language), { day: 'numeric', month: 'short' }).toUpperCase();
   const wc = wordCount(bodyText);
 
   return (
@@ -590,11 +553,7 @@ export default function NewNoteScreen() {
 
       <View style={s.header}>
         <Pressable onPress={handleBack} style={s.circleBtn} hitSlop={theme.hitSlop} accessibilityLabel="Back">
-          <Svg viewBox="0 0 24 24" width={24} height={24} fill="none" stroke={colors.ink} strokeWidth={theme.strokeWidth.sw} strokeLinecap="round" strokeLinejoin="round">
-            <Path d="M5 12l14 0" />
-            <Path d="M5 12l6 6" />
-            <Path d="M5 12l6 -6" />
-          </Svg>
+          <AppIcon name="arrowLeft" size={22} color={colors.ink} />
         </Pressable>
         <View style={s.headerMid}>
           <Text style={s.headerDate}>{dateStr}</Text>
@@ -605,28 +564,6 @@ export default function NewNoteScreen() {
           )}
         </View>
         <View style={s.headerRight}>
-          <Pressable
-            onPress={() => {
-              const nextGlance = !isGlance;
-              setIsGlance(nextGlance);
-              setIsDirty(true);
-              if (noteId.current) {
-                useNotesStore.getState().setGlancePinnedNote(noteId.current, nextGlance);
-              }
-              useToastStore.getState().showToast(
-                nextGlance ? '📌 Pinned to Glance lock screen' : 'Unpinned from Glance',
-                'info'
-              );
-            }}
-            style={[s.circleBtn, isGlance && { borderColor: colors.accent, backgroundColor: colors.accentBg }]}
-            hitSlop={theme.hitSlop}
-            accessibilityLabel={isGlance ? 'Unpin from Glance lock screen' : 'Pin to Glance lock screen'}
-          >
-            <Svg viewBox="0 0 24 24" width={20} height={20} fill={isGlance ? colors.accent : "none"} stroke={isGlance ? colors.accent : colors.ink} strokeWidth={theme.strokeWidth.sw} strokeLinecap="round" strokeLinejoin="round">
-              <Path d="M10 5a2 2 0 0 1 4 0a7 7 0 0 1 4 6v3a4 4 0 0 0 2 3h-16a4 4 0 0 0 2 -3v-3a7 7 0 0 1 4 -6" />
-              <Path d="M9 17v1a3 3 0 0 0 6 0v-1" />
-            </Svg>
-          </Pressable>
           <Pressable 
             onPress={() => {
               const newPinned = !isPinned;
@@ -640,11 +577,7 @@ export default function NewNoteScreen() {
             hitSlop={theme.hitSlop}
             accessibilityLabel={isPinned ? 'Unpin note' : 'Pin note'}
           >
-            <Svg viewBox="0 0 24 24" width={24} height={24} fill={isPinned ? colors.accent : "none"} stroke={isPinned ? colors.accent : colors.ink} strokeWidth={theme.strokeWidth.sw} strokeLinecap="round" strokeLinejoin="round">
-              <Path d="M15 4.5l-4 4l-4 1.5l-1.5 1.5l7 7l1.5 -1.5l1.5 -4l4 -4" />
-              <Path d="M9 15l-4.5 4.5" />
-              <Path d="M14.5 4l5.5 5.5" />
-            </Svg>
+            <AppIcon name="pin" size={20} color={isPinned ? colors.accent : colors.ink} filled={isPinned} />
           </Pressable>
           <Pressable onPress={handleDone} style={({ pressed }) => [s.doneBtn, pressed && s.doneBtnActive]} hitSlop={theme.hitSlop}>
             <Text
@@ -741,43 +674,7 @@ export default function NewNoteScreen() {
                   scrollEnabled={false}
                   useContainer={false}
                 />
-                {selectionRect && (
-                  <Animated.View 
-                    entering={FadeInDown.duration(200)} 
-                    exiting={FadeOutDown.duration(200)}
-                    style={{
-                      position: 'absolute',
-                      top: selectionRect.top - 54 > 0 ? selectionRect.top - 54 : selectionRect.top + selectionRect.height + 10,
-                      left: Math.max(16, Math.min(selectionRect.left + (selectionRect.width / 2) - 60, 300)),
-                      flexDirection: 'row',
-                      backgroundColor: colors.bgRaised,
-                      borderRadius: 8,
-                      padding: 4,
-                      gap: 8,
-                      elevation: 5,
-                      shadowColor: colors.shadow,
-                      shadowOffset: { width: 0, height: 4 },
-                      shadowOpacity: 0.15,
-                      shadowRadius: 8,
-                      borderWidth: 1,
-                      borderColor: colors.strokeDim,
-                      zIndex: 50,
-                    }}
-                  >
-                    <Pressable style={{ padding: 8, minWidth: 32, alignItems: 'center' }} onPress={() => richText.current?.sendAction(actions.setBold, 'result')}>
-                       <Text style={{ fontFamily: font.sansBold, fontSize: 16, color: colors.ink }}>B</Text>
-                    </Pressable>
-                    <Pressable style={{ padding: 8, minWidth: 32, alignItems: 'center' }} onPress={() => richText.current?.sendAction(actions.setItalic, 'result')}>
-                       <Text style={{ fontFamily: font.sans, fontStyle: 'italic', fontSize: 16, color: colors.ink }}>I</Text>
-                    </Pressable>
-                    <Pressable style={{ padding: 8, minWidth: 32, alignItems: 'center' }} onPress={() => richText.current?.sendAction(actions.setUnderline, 'result')}>
-                       <Text style={{ fontFamily: font.sans, textDecorationLine: 'underline', fontSize: 16, color: colors.ink }}>U</Text>
-                    </Pressable>
-                    <Pressable style={{ padding: 8, minWidth: 32, alignItems: 'center' }} onPress={() => richText.current?.sendAction(actions.setStrikethrough, 'result')}>
-                       <Text style={{ fontFamily: font.sans, textDecorationLine: 'line-through', fontSize: 16, color: colors.ink }}>S</Text>
-                    </Pressable>
-                  </Animated.View>
-                )}
+                <FloatingSelectionBar selectionRect={selectionRect} richTextRef={richText} />
               </View>
             </ScrollView>
             
@@ -791,9 +688,7 @@ export default function NewNoteScreen() {
                     hitSlop={theme.hitSlop}
                     accessibilityLabel="Back to top"
                   >
-                    <Svg viewBox="0 0 24 24" width={20} height={20} fill="none" stroke={colors.ink} strokeWidth={theme.strokeWidth.sw} strokeLinecap="round" strokeLinejoin="round">
-                      <Path d="M12 19V5M5 12l7-7 7 7" />
-                    </Svg>
+                    <AppIcon name="arrowUp" size={20} color={colors.ink} />
                   </Pressable>
                 </Animated.View>
               </View>
@@ -801,149 +696,31 @@ export default function NewNoteScreen() {
           </View>
         </View>
 
-        <View style={s.bottomControls} onLayout={handleFooterLayout}>
-          <View style={s.bottomActions}>
-            <Pressable
-              onPress={() => {
-                if (!ai.geminiApiKey) {
-                    setAppAlert({ visible: true, title: "Spark AI", subtitle: "Please add your Gemini API Key in Settings to use Spark AI features." });
-                    return;
-                }
-                if (!isGenerating) setShowAiModal(true);
-              }}
-              style={{ flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: Boolean(ai.geminiApiKey) ? colors.accentBg : 'transparent', paddingHorizontal: 12, paddingVertical: 6, borderRadius: 8, borderWidth: 1, borderColor: Boolean(ai.geminiApiKey) ? colors.accent : colors.strokeDim }}
-            >
-              <Svg viewBox="0 0 24 24" width={18} height={18} fill="none" stroke={Boolean(ai.geminiApiKey) ? colors.accent : colors.inkDim} strokeWidth={theme.strokeWidth.sw} strokeLinecap="round" strokeLinejoin="round">
-                <Path d="M16 18a2 2 0 0 1 2 2a2 2 0 0 1 2 -2a2 2 0 0 1 -2 -2a2 2 0 0 1 -2 2zm0 -12a2 2 0 0 1 2 2a2 2 0 0 1 2 -2a2 2 0 0 1 -2 -2a2 2 0 0 1 -2 2zm-7 12a6 6 0 0 1 6 -6a6 6 0 0 1 -6 -6a6 6 0 0 1 -6 6a6 6 0 0 1 6 6z" />
-              </Svg>
-              <Text style={{ fontFamily: font.sansSemi, fontSize: 13, color: Boolean(ai.geminiApiKey) ? colors.accent : colors.inkDim }}>Spark AI</Text>
-            </Pressable>
-
-            <View style={{ flexDirection: 'row', gap: 16, alignItems: 'center' }}>
-              <Pressable onPress={() => richText.current?.sendAction(actions.undo, 'result')} hitSlop={theme.hitSlop} accessibilityLabel="Undo">
-                  <Svg viewBox="0 0 24 24" width={20} height={20} fill="none" stroke={colors.inkMid} strokeWidth={theme.strokeWidth.sw} strokeLinecap="round" strokeLinejoin="round">
-                      <Path d="M9 14l-4 -4l4 -4" />
-                      <Path d="M5 10h11a4 4 0 1 1 0 8h-1" />
-                  </Svg>
-              </Pressable>
-              <Pressable onPress={() => richText.current?.sendAction(actions.redo, 'result')} hitSlop={theme.hitSlop} accessibilityLabel="Redo">
-                  <Svg viewBox="0 0 24 24" width={20} height={20} fill="none" stroke={colors.inkMid} strokeWidth={theme.strokeWidth.sw} strokeLinecap="round" strokeLinejoin="round">
-                      <Path d="M15 14l4 -4l-4 -4" />
-                      <Path d="M19 10h-11a4 4 0 1 0 0 8h1" />
-                  </Svg>
-              </Pressable>
-              <Pressable onPress={() => setShowFindReplaceModal(true)} hitSlop={theme.hitSlop} accessibilityLabel="Find and replace">
-                  <Svg viewBox="0 0 24 24" width={20} height={20} fill="none" stroke={colors.inkMid} strokeWidth={theme.strokeWidth.sw} strokeLinecap="round" strokeLinejoin="round">
-                      <Circle cx="10" cy="10" r="7" />
-                      <Path d="M21 21l-6-6" />
-                  </Svg>
-              </Pressable>
-            </View>
-          </View>
-
-          <RichToolbar
-            editor={richText}
-            style={[s.toolbarRoot, { borderTopWidth: 0, paddingTop: 4 }]}
-            iconTint={colors.ink}
-            selectedIconTint={colors.accent}
-            disabledIconTint={colors.inkDim}
-            iconSize={18}
-            iconGap={24}
-            itemStyle={s.toolbarItem}
-            flatContainerStyle={{ paddingBottom: 4 }}
-            selectedButtonStyle={{ backgroundColor: 'transparent', borderBottomWidth: 2.5, borderBottomColor: colors.accent }}
-            unselectedButtonStyle={{ backgroundColor: 'transparent' }}
-            actions={[
-              actions.setBold,
-              actions.setItalic,
-              actions.setUnderline,
-              actions.heading1,
-              actions.heading2,
-              actions.checkboxList,
-              actions.insertBulletsList,
-              actions.insertOrderedList,
-              actions.blockquote,
-              actions.code,
-              actions.insertLink,
-              actions.insertImage,
-              'insertTable',
-              actions.line,
-              'insertPurnaViram',
-              'insertDoublePurnaViram'
-            ]}
-            iconMap={{
-              [actions.heading1]: ({ tintColor }: any) => <Text style={{ color: tintColor, fontWeight: 'bold' }}>H1</Text>,
-              [actions.heading2]: ({ tintColor }: any) => <Text style={{ color: tintColor, fontWeight: 'bold' }}>H2</Text>,
-              [actions.insertLink]: ({ tintColor }: any) => (
-                <Svg viewBox="0 0 24 24" width={18} height={18} fill="none" stroke={tintColor} strokeWidth={theme.strokeWidth.sw} strokeLinecap="round" strokeLinejoin="round">
-                  <Path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71" />
-                  <Path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71" />
-                </Svg>
-              ),
-              [actions.insertImage]: ({ tintColor }: any) => (
-                <Svg viewBox="0 0 24 24" width={18} height={18} fill="none" stroke={tintColor} strokeWidth={theme.strokeWidth.sw} strokeLinecap="round" strokeLinejoin="round">
-                  <Rect x="3" y="3" width="18" height="18" rx="2" ry="2" />
-                  <Circle cx="8.5" cy="8.5" r="1.5" />
-                  <Path d="M21 15l-5-5L5 21" />
-                </Svg>
-              ),
-              'insertTable': ({ tintColor }: any) => (
-                <Svg viewBox="0 0 24 24" width={18} height={18} fill="none" stroke={tintColor} strokeWidth={theme.strokeWidth.sw} strokeLinecap="round" strokeLinejoin="round">
-                  <Rect x="3" y="3" width="18" height="18" rx="2" ry="2" />
-                  <Path d="M3 9h18M3 15h18M9 3v18M15 3v18" />
-                </Svg>
-              ),
-              [actions.checkboxList]: ({ tintColor }: any) => (
-                <Svg viewBox="0 0 24 24" width={18} height={18} fill="none" stroke={tintColor} strokeWidth={theme.strokeWidth.sw} strokeLinecap="round" strokeLinejoin="round">
-                  <Rect x="4" y="4" width="16" height="16" rx="3" />
-                  <Path d="M8 12l3 3l5 -6" />
-                </Svg>
-              ),
-              [actions.line]: ({ tintColor }: any) => (
-                <Svg viewBox="0 0 24 24" width={18} height={18} fill="none" stroke={tintColor} strokeWidth={theme.strokeWidth.sw} strokeLinecap="round">
-                  <Path d="M5 12h14" />
-                </Svg>
-              ),
-              [actions.code]: ({ tintColor }: any) => (
-                <Text style={{ color: tintColor, fontFamily: font.mono, fontSize: 13, fontWeight: '700', includeFontPadding: false }}>
-                  {'</>'}
-                </Text>
-              ),
-              'insertPurnaViram': ({ tintColor }: any) => <Text style={{ color: tintColor, fontWeight: 'bold' }}>{'\u0964'}</Text>,
-              'insertDoublePurnaViram': ({ tintColor }: any) => <Text style={{ color: tintColor, fontWeight: 'bold' }}>{'\u0965'}</Text>,
-            }}
-            onInsertLink={() => setShowLinkModal(true)}
-            onPressAddImage={() => setShowImageModal(true)}
-            insertPurnaViram={() => insertHindiPunctuation('\u0964')}
-            insertDoublePurnaViram={() => insertHindiPunctuation('\u0965')}
-            insertTable={() => setShowTableModal(true)}
-          />
-
-          <View style={s.bottomBar}>
-            <Text style={s.bottomBarText}>{bodyText.trim().length} {loc.editor.chars} | {wc} {loc.editor.words}</Text>
-            {settings.ttsEnabled && (
-              <Pressable onPress={toggleSpeech} style={{ flexDirection: 'row', alignItems: 'center', gap: 6, paddingVertical: 4, paddingHorizontal: 8, borderRadius: 6, backgroundColor: isSpeaking ? colors.accentBg : 'transparent' }} hitSlop={theme.hitSlop}>
-                <Svg viewBox="0 0 24 24" width={16} height={16} fill="none" stroke={isSpeaking ? colors.accent : colors.inkDim} strokeWidth={theme.strokeWidth.sw} strokeLinecap="round" strokeLinejoin="round">
-                  {isSpeaking ? (
-                    <>
-                      <Rect x="6" y="4" width="4" height="16" />
-                      <Rect x="14" y="4" width="4" height="16" />
-                    </>
-                  ) : (
-                    <>
-                      <Path d="M15 8a5 5 0 0 1 0 8" />
-                      <Path d="M17.7 5a9 9 0 0 1 0 14" />
-                      <Path d="M6 15h-2a1 1 0 0 1 -1 -1v-4a1 1 0 0 1 1 -1h2l3.5 -4.5a.8 .8 0 0 1 1.5 .5v14a.8 .8 0 0 1 -1.5 .5l-3.5 -4.5" />
-                    </>
-                  )}
-                </Svg>
-                <Text style={{ fontFamily: font.sansSemi, fontSize: 12, color: isSpeaking ? colors.accent : colors.inkDim }}>
-                  {isSpeaking ? 'Stop' : 'Listen'}
-                </Text>
-              </Pressable>
-            )}
-          </View>
-        </View>
+        <EditorFooterToolbar
+          richText={richText}
+          language={settings.language}
+          loc={loc}
+          hasApiKey={Boolean(ai.geminiApiKey)}
+          isGenerating={isGenerating}
+          ttsEnabled={settings.ttsEnabled}
+          isSpeaking={isSpeaking}
+          charCount={bodyText.trim().length}
+          wordCountValue={wc}
+          onLayout={handleFooterLayout}
+          onOpenAi={() => {
+            if (!ai.geminiApiKey) {
+              setAppAlert({ visible: true, title: loc.plusFeatures?.sparkAiTitle || "Spark AI", subtitle: loc.editor?.sparkAiMissingKey || "Please add your Gemini API Key in Settings to use Spark AI features." });
+              return;
+            }
+            if (!isGenerating) setShowAiModal(true);
+          }}
+          onOpenFindReplace={() => setShowFindReplaceModal(true)}
+          onOpenLink={() => setShowLinkModal(true)}
+          onOpenImage={() => setShowImageModal(true)}
+          onOpenTable={() => setShowTableModal(true)}
+          onInsertPunctuation={insertHindiPunctuation}
+          onToggleSpeech={toggleSpeech}
+        />
         </KeyboardAvoidingView>
 
       <SparkLoadingModal
@@ -1097,7 +874,7 @@ export default function NewNoteScreen() {
         ]}
         customContent={
           <View style={{ gap: 8 }}>
-            <Text style={{ fontFamily: font.sansSemi, fontSize: 13, color: colors.inkMid }}>URL</Text>
+            <Text style={{ fontFamily: font.sansSemi, fontSize: 13, color: colors.inkMid }}>{loc.editor?.urlLabel || 'URL'}</Text>
             <TextInput
               style={{ backgroundColor: colors.bg, height: 48, paddingHorizontal: 14, borderRadius: radius.md, color: colors.ink, fontFamily: font.sans, fontSize: 14, borderWidth: 1.5, borderColor: colors.strokeDim }}
               placeholder="https://..."
@@ -1117,19 +894,13 @@ export default function NewNoteScreen() {
         onClose={() => setShowImageModal(false)}
         actions={[
           {
-            label: loc.editor.pickGallery, style: 'default', onPress: handlePickImage, icon: (
-              <Svg viewBox="0 0 24 24" width={20} height={20} fill="none" stroke={colors.ink} strokeWidth={theme.strokeWidth.sw} strokeLinecap="round" strokeLinejoin="round">
-                <Rect x="3" y="3" width="18" height="18" rx="2" />
-                <Circle cx="8.5" cy="8.5" r="1.5" />
-                <Path d="M21 15l-5-5L5 21" />
-              </Svg>
-            )
+            label: loc.editor.pickGallery, style: 'default', onPress: handlePickImage, icon: <AppIcon name="image" size={18} color={colors.ink} />
           },
           { label: loc.editor.enterUrl, style: 'cancel', onPress: () => { } },
         ]}
         customContent={
           <View style={{ gap: 8 }}>
-            <Text style={{ fontFamily: font.sansSemi, fontSize: 13, color: colors.inkMid }}>Image URL</Text>
+            <Text style={{ fontFamily: font.sansSemi, fontSize: 13, color: colors.inkMid }}>{loc.editor?.imageUrlLabel || 'Image URL'}</Text>
             <TextInput
               style={{ backgroundColor: colors.bg, height: 48, paddingHorizontal: 14, borderRadius: radius.md, color: colors.ink, fontFamily: font.sans, fontSize: 14, borderWidth: 1.5, borderColor: colors.strokeDim }}
               placeholder={loc.editor.imageUrl}
@@ -1146,7 +917,7 @@ export default function NewNoteScreen() {
 
       <ThemedModal
         visible={showFindReplaceModal}
-        title={loc.editor.findAndReplace || 'Find & Replace'}
+        title={loc.editor.findReplace || 'Find & Replace'}
         onClose={() => setShowFindReplaceModal(false)}
         actions={[
           {

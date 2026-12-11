@@ -3,7 +3,7 @@ import { View, Text, StyleSheet, Pressable } from 'react-native';
 import * as LocalAuthentication from 'expo-local-authentication';
 import { useAuthStore } from '../../store/authStore';
 import { useTheme } from '../../store/themeStore';
-import { Svg, Path, Rect } from 'react-native-svg';
+import { AppIcon } from './AppIcon';
 import { strings } from '../../i18n/strings';
 import { useSettingsStore } from '../../store/settingsStore';
 import Animated, { FadeIn, FadeOut } from 'react-native-reanimated';
@@ -43,14 +43,14 @@ export function LockScreen() {
             const isEnrolled = await LocalAuthentication.isEnrolledAsync();
 
             if (!hasHardware || !isEnrolled) {
-                setErrorText("Biometrics not available on this device.");
+                setErrorText(loc.plusFeatures.biometricUnsupported);
                 setIsAuthenticating(false);
                 return;
             }
 
             const result = await LocalAuthentication.authenticateAsync({
                 promptMessage: loc.lockScreen.authPrompt || 'Unlock Saral Lekhan',
-                fallbackLabel: 'Use Passcode',
+                fallbackLabel: loc.lockScreen.unlockBtn,
                 disableDeviceFallback: false,
                 cancelLabel: loc.editor.cancel,
             });
@@ -95,10 +95,7 @@ export function LockScreen() {
                     justifyContent: 'center', alignItems: 'center', marginBottom: 24,
                     borderWidth: 1.5, borderColor: colors.stroke
                 }}>
-                    <Svg viewBox="0 0 24 24" width={32} height={32} fill="none" stroke={colors.accent} strokeWidth={theme.strokeWidth?.sw ?? 2} strokeLinecap="round" strokeLinejoin="round">
-                        <Rect x="3" y="11" width="18" height="11" rx="2" ry="2" />
-                        <Path d="M7 11V7a5 5 0 0 1 10 0v4" />
-                    </Svg>
+                    <AppIcon name="lock" size={32} color={colors.accent} />
                 </View>
                 <Text
                     style={{
@@ -118,12 +115,11 @@ export function LockScreen() {
             </View>
 
             {errorText ? (
-                <Text style={{ fontFamily: font.mono, fontSize: 12, color: colors.accent, marginBottom: 24, paddingHorizontal: 20, textAlign: 'center' }}>{errorText}</Text>
+                <Text style={{ fontFamily: font.mono, fontSize: 12, color: colors.danger, marginBottom: 24, paddingHorizontal: 20, textAlign: 'center' }}>{errorText}</Text>
             ) : <View style={{ height: 40 }} />}
 
             <Pressable
                 onPress={() => {
-                    console.log("LockScreen: Unlock button pressed");
                     authenticate();
                 }}
                 disabled={isAuthenticating}
@@ -132,12 +128,15 @@ export function LockScreen() {
                     paddingHorizontal: 32,
                     paddingVertical: 14,
                     borderRadius: theme.radius.pill,
+                    borderCurve: 'continuous',
+                    minHeight: 48,
+                    justifyContent: 'center',
                     opacity: (pressed || isAuthenticating) ? 0.8 : 1,
                     ...theme.shadow.soft
                 }]}
             >
-                <Text style={{ fontFamily: font.sansSemi, fontSize: 16, color: colors.white }}>
-                    {isAuthenticating ? loc.plusFeatures.isSyncing : loc.lockScreen.unlockBtn}
+                <Text style={{ fontFamily: font.sansSemi, fontSize: 16, color: colors.onAccent }}>
+                    {isAuthenticating ? (loc.editor?.thinking || loc.lockScreen.unlockBtn) : loc.lockScreen.unlockBtn}
                 </Text>
             </Pressable>
         </Animated.View>

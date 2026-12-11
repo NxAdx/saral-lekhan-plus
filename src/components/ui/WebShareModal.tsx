@@ -1,7 +1,7 @@
 import React, { useEffect, useState, useCallback } from 'react';
-import { View, Text, Pressable, ActivityIndicator, ScrollView, Platform, Clipboard } from 'react-native';
-import Svg, { Path } from 'react-native-svg';
+import { View, Text, Pressable, ActivityIndicator, ScrollView, Clipboard } from 'react-native';
 import * as Haptics from 'expo-haptics';
+import { AppIcon } from './AppIcon';
 import { useTheme } from '../../store/themeStore';
 import { useSettingsStore } from '../../store/settingsStore';
 import { strings } from '../../i18n/strings';
@@ -57,20 +57,20 @@ export function WebShareModal({ visible, onClose, onShowToast }: WebShareModalPr
         setIsRunning(false);
         setPrimaryUrl(null);
         setEndpoints([]);
-        onShowToast('Web Share server stopped');
+        onShowToast(loc.settingsScreen?.serverStoppedToast || 'Web Share server stopped');
       } else {
         const state = await startWebShareServer(8085);
         if (state && state.isRunning) {
           setIsRunning(true);
           setPrimaryUrl(state.primaryUrl);
           setEndpoints(state.endpoints);
-          onShowToast('Web Share Studio is live!');
+          onShowToast(loc.settingsScreen?.serverLiveToast || 'Web Share Studio is live!');
         } else {
-          onShowToast('Could not start server. Please check Wi-Fi or Hotspot.');
+          onShowToast(loc.settingsScreen?.serverErrorToast || 'Could not start server. Please check Wi-Fi or Hotspot.');
         }
       }
     } catch (e) {
-      onShowToast('Error toggling Web Share');
+      onShowToast(loc.settingsScreen?.serverErrorToast || 'Error toggling Web Share');
     } finally {
       setLoading(false);
     }
@@ -81,7 +81,7 @@ export function WebShareModal({ visible, onClose, onShowToast }: WebShareModalPr
       Clipboard.setString(url);
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
       setCopiedUrl(url);
-      onShowToast('Web address copied!');
+      onShowToast(loc.settingsScreen?.webAddressCopied || 'Web address copied!');
       setTimeout(() => setCopiedUrl(null), 2500);
     } catch (e) {
       onShowToast('URL: ' + url);
@@ -94,11 +94,12 @@ export function WebShareModal({ visible, onClose, onShowToast }: WebShareModalPr
         {/* Server Status Header Card */}
         <View
           style={{
-            backgroundColor: isDark ? 'rgba(255,255,255,0.03)' : colors.bgRaised,
+            backgroundColor: isRunning ? colors.successBg : colors.bgDeep,
             borderRadius: radius.md,
+            borderCurve: 'continuous',
             padding: 16,
             borderWidth: 1,
-            borderColor: isRunning ? 'rgba(16,185,129,0.3)' : colors.strokeDim,
+            borderColor: isRunning ? colors.success : colors.strokeDim,
             marginBottom: 16,
           }}
         >
@@ -109,15 +110,11 @@ export function WebShareModal({ visible, onClose, onShowToast }: WebShareModalPr
                   width: 10,
                   height: 10,
                   borderRadius: 5,
-                  backgroundColor: isRunning ? '#10b981' : '#64748b',
-                  shadowColor: isRunning ? '#10b981' : 'transparent',
-                  shadowOpacity: isRunning ? 0.8 : 0,
-                  shadowRadius: 6,
-                  elevation: isRunning ? 3 : 0,
+                  backgroundColor: isRunning ? colors.success : colors.inkDim,
                 }}
               />
-              <Text style={{ fontFamily: font.sansBold, fontSize: 14, color: isRunning ? '#10b981' : colors.inkDim }}>
-                {isRunning ? 'Web Studio Online' : 'Server Offline'}
+              <Text style={{ fontFamily: font.sansBold, fontSize: 14, color: isRunning ? colors.success : colors.inkDim }}>
+                {isRunning ? (loc.settingsScreen?.webShareOnline || 'Web Studio Online') : (loc.settingsScreen?.webShareOffline || 'Server Offline')}
               </Text>
             </View>
 
@@ -128,21 +125,18 @@ export function WebShareModal({ visible, onClose, onShowToast }: WebShareModalPr
                 style={{ padding: 4 }}
                 accessibilityLabel="Refresh addresses"
               >
-                <Svg viewBox="0 0 24 24" width={16} height={16} fill="none" stroke={colors.inkDim} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round">
-                  <Path d="M20 11a8.1 8.1 0 0 0 -15.5 -2m-.5 -5v5h5" />
-                  <Path d="M4 13a8.1 8.1 0 0 0 15.5 2m.5 5v-5h-5" />
-                </Svg>
+                <AppIcon name="refresh" size={16} color={colors.inkDim} />
               </Pressable>
             )}
           </View>
 
           {isRunning ? (
             <Text style={{ fontFamily: font.sans, fontSize: 12.5, color: colors.inkMid, lineHeight: 17 }}>
-              Open any web browser on your PC or tablet connected to your network to access your notes.
+              {loc.settingsScreen?.webShareOnlineDesc || 'Open any web browser on your PC or tablet connected to your network to access your notes.'}
             </Text>
           ) : (
             <Text style={{ fontFamily: font.sans, fontSize: 12.5, color: colors.inkMid, lineHeight: 17 }}>
-              Start the local server to edit and manage notes directly from your computer browser over Hotspot or Wi-Fi.
+              {loc.settingsScreen?.webShareOfflineDesc || 'Start the local server to edit and manage notes directly from your computer browser over Hotspot or Wi-Fi.'}
             </Text>
           )}
         </View>
@@ -151,7 +145,7 @@ export function WebShareModal({ visible, onClose, onShowToast }: WebShareModalPr
         {isRunning && (
           <View style={{ marginBottom: 16 }}>
             <Text style={{ fontFamily: font.sansBold, fontSize: 12, color: colors.accent, textTransform: 'uppercase', letterSpacing: 0.8, marginBottom: 8 }}>
-              Reachable Web Addresses
+              {loc.settingsScreen?.webShareAddresses || 'Reachable Web Addresses'}
             </Text>
 
             {endpoints.length > 0 ? (
@@ -166,8 +160,9 @@ export function WebShareModal({ visible, onClose, onShowToast }: WebShareModalPr
                     key={idx}
                     onPress={() => handleCopy(url)}
                     style={({ pressed }) => ({
-                      backgroundColor: isDark ? '#141724' : '#f8fafc',
+                      backgroundColor: colors.bg,
                       borderRadius: radius.md,
+                      borderCurve: 'continuous',
                       padding: 12,
                       borderWidth: 1,
                       borderColor: isCopied ? colors.accent : colors.strokeDim,
@@ -186,8 +181,8 @@ export function WebShareModal({ visible, onClose, onShowToast }: WebShareModalPr
                           style={{
                             fontFamily: font.sansBold,
                             fontSize: 10.5,
-                            color: isHotspot ? '#f59e0b' : isWifi ? '#38bdf8' : colors.accent,
-                            backgroundColor: isHotspot ? 'rgba(245,158,11,0.12)' : isWifi ? 'rgba(56,189,248,0.12)' : 'rgba(139,92,246,0.12)',
+                            color: isHotspot ? colors.warning : isWifi ? colors.info : colors.accent,
+                            backgroundColor: isHotspot ? colors.warningBg : isWifi ? colors.infoBg : colors.accentBg,
                             paddingHorizontal: 6,
                             paddingVertical: 2,
                             borderRadius: 4,
@@ -223,12 +218,9 @@ export function WebShareModal({ visible, onClose, onShowToast }: WebShareModalPr
                         gap: 5,
                       }}
                     >
-                      <Svg viewBox="0 0 24 24" width={14} height={14} fill="none" stroke={isCopied ? '#fff' : colors.ink} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round">
-                        <Path d="M8 8m0 2a2 2 0 0 1 2 -2h8a2 2 0 0 1 2 2v8a2 2 0 0 1 -2 2h-8a2 2 0 0 1 -2 -2z" />
-                        <Path d="M16 8v-2a2 2 0 0 0 -2 -2h-8a2 2 0 0 0 -2 2v8a2 2 0 0 0 2 2h2" />
-                      </Svg>
-                      <Text style={{ fontFamily: font.sansSemi, fontSize: 11.5, color: isCopied ? '#fff' : colors.ink }}>
-                        {isCopied ? 'Copied' : 'Copy'}
+                      <AppIcon name="copy" size={14} color={isCopied ? colors.onAccent : colors.ink} />
+                      <Text style={{ fontFamily: font.sansSemi, fontSize: 11.5, color: isCopied ? colors.onAccent : colors.ink }}>
+                        {isCopied ? (loc.settingsScreen?.copied || 'Copied') : (loc.settingsScreen?.copy || 'Copy')}
                       </Text>
                     </View>
                   </Pressable>
@@ -254,22 +246,23 @@ export function WebShareModal({ visible, onClose, onShowToast }: WebShareModalPr
         {/* How-To Instructions */}
         <View
           style={{
-            backgroundColor: isDark ? 'rgba(255,255,255,0.02)' : colors.bg,
+            backgroundColor: colors.bg,
             padding: 14,
             borderRadius: radius.md,
+            borderCurve: 'continuous',
             borderWidth: 1,
             borderColor: colors.strokeDim,
             marginBottom: 16,
           }}
         >
           <Text style={{ fontFamily: font.sansBold, fontSize: 13, color: colors.ink, marginBottom: 6 }}>
-            Connection Modes:
+            {loc.settingsScreen?.connectionModes || 'Connection Modes:'}
           </Text>
           <Text style={{ fontFamily: font.sans, fontSize: 12, color: colors.inkMid, lineHeight: 18 }}>
-            <Text style={{ fontFamily: font.sansBold, color: '#f59e0b' }}>Method 1 (Hotspot): </Text>
-            Turn on Mobile Hotspot on this phone, connect your PC to the hotspot, and enter the Hotspot URL (e.g. <Text style={{ fontFamily: font.mono }}>192.168.43.1:8085</Text>).{'\n\n'}
-            <Text style={{ fontFamily: font.sansBold, color: '#38bdf8' }}>Method 2 (Wi-Fi): </Text>
-            Connect both your phone and PC to the same Wi-Fi network and open the Wi-Fi address.
+            <Text style={{ fontFamily: font.sansBold, color: colors.warning }}>{loc.settingsScreen?.hotspotModeTitle || 'Method 1 (Hotspot): '}</Text>
+            {loc.settingsScreen?.hotspotModeDesc || 'Turn on Mobile Hotspot on this phone, connect your PC to the hotspot, and enter the Hotspot URL.'}{'\n\n'}
+            <Text style={{ fontFamily: font.sansBold, color: colors.info }}>{loc.settingsScreen?.wifiModeTitle || 'Method 2 (Wi-Fi): '}</Text>
+            {loc.settingsScreen?.wifiModeDesc || 'Connect both your phone and PC to the same Wi-Fi network and open the Wi-Fi address.'}
           </Text>
         </View>
 
@@ -278,11 +271,13 @@ export function WebShareModal({ visible, onClose, onShowToast }: WebShareModalPr
           onPress={handleToggle}
           disabled={loading}
           style={({ pressed }) => ({
-            backgroundColor: isRunning ? colors.accentBg || '#3b1d28' : colors.accent,
+            backgroundColor: isRunning ? colors.dangerBg : colors.accent,
             borderWidth: isRunning ? 1.5 : 0,
-            borderColor: isRunning ? '#ef4444' : 'transparent',
+            borderColor: isRunning ? colors.danger : 'transparent',
+            minHeight: 48,
             paddingVertical: 13,
             borderRadius: radius.md,
+            borderCurve: 'continuous',
             alignItems: 'center',
             justifyContent: 'center',
             opacity: loading ? 0.6 : pressed ? 0.9 : 1,
@@ -291,16 +286,16 @@ export function WebShareModal({ visible, onClose, onShowToast }: WebShareModalPr
           accessibilityLabel={isRunning ? 'Stop Web Share Server' : 'Start Web Share Server'}
         >
           {loading ? (
-            <ActivityIndicator color={isRunning ? '#ef4444' : '#fff'} size="small" />
+            <ActivityIndicator color={isRunning ? colors.danger : colors.onAccent} size="small" />
           ) : (
             <Text
               style={{
                 fontFamily: font.sansBold,
                 fontSize: 14.5,
-                color: isRunning ? '#ef4444' : '#ffffff',
+                color: isRunning ? colors.danger : colors.onAccent,
               }}
             >
-              {isRunning ? 'Stop Web Studio Server' : 'Start Web Share Studio'}
+              {isRunning ? (loc.settingsScreen?.stopWebStudio || 'Stop Web Studio Server') : (loc.settingsScreen?.startWebStudio || 'Start Web Share Studio')}
             </Text>
           )}
         </Pressable>
@@ -311,8 +306,8 @@ export function WebShareModal({ visible, onClose, onShowToast }: WebShareModalPr
   return (
     <ThemedModal
       visible={visible}
-      title="Web Share Studio"
-      subtitle="Full-screen note editing on computer browser"
+      title={loc.settingsScreen?.webShareTitle || 'Web Share Studio'}
+      subtitle={loc.settingsScreen?.webShareModalSub || 'Full-screen note editing on computer browser'}
       customContent={customContent}
       actions={[
         {

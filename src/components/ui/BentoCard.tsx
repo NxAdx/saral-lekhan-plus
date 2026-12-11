@@ -1,10 +1,12 @@
 import React, { useMemo } from 'react';
 import { View, Text, StyleSheet, Pressable } from 'react-native';
-import { Svg, Path } from 'react-native-svg';
 import Animated, { useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
+import { AppIcon } from './AppIcon';
 import { useTheme } from '../../store/themeStore';
 import { useTypography } from '../../store/typographyStore';
 import { stripMarkdown } from '../../utils/markdown';
+import { useSettingsStore } from '../../store/settingsStore';
+import { strings } from '../../i18n/strings';
 
 import { Note } from '../../store/notesStore';
 
@@ -30,6 +32,8 @@ export const BentoCard = React.memo(({
     if (!note) return null;
     const { title, body: preview, tag, pinned } = note;
     const { colors, radius, shadow, font, isDark } = useTheme();
+    const lang = useSettingsStore(s => s.language);
+    const loc = strings[lang] || strings['En'];
     const type = useTypography();
     const cleanPreview = stripMarkdown(preview);
     const pressed = useSharedValue(0);
@@ -41,6 +45,7 @@ export const BentoCard = React.memo(({
             borderColor: selected ? colors.accent : (pinned ? colors.accent : colors.strokeDim),
             borderWidth: 1.5,
             borderRadius: radius.lg,
+            borderCurve: 'continuous',
             ...shadow.soft,
             shadowColor: colors.shadow,
             elevation: 2,
@@ -140,9 +145,7 @@ export const BentoCard = React.memo(({
         >
             {selected ? (
                 <View style={s.selectionIcon}>
-                    <Svg viewBox="0 0 24 24" width={14} height={14} fill="none" stroke={colors.white} strokeWidth={3} strokeLinecap="round" strokeLinejoin="round">
-                        <Path d="M5 12l5 5l10 -10" />
-                    </Svg>
+                    <AppIcon name="check" size={14} color={colors.onAccent} strokeWidth={2.5} />
                 </View>
             ) : isSelectionMode ? (
                 <View style={s.unselectedIcon} />
@@ -150,14 +153,10 @@ export const BentoCard = React.memo(({
             <View style={s.content}>
                 <Text style={s.title} numberOfLines={1} ellipsizeMode="tail" maxFontSizeMultiplier={1.2}>
                     {pinned ? (
-                        <Svg viewBox="0 0 24 24" width={14} height={14} fill={colors.accent} stroke={colors.accent} strokeWidth={1.5} strokeLinecap="round" strokeLinejoin="round">
-                            <Path d="M15 4.5l-4 4l-4 1.5l-1.5 1.5l7 7l1.5 -1.5l1.5 -4l4 -4" />
-                            <Path d="M9 15l-4.5 4.5" />
-                            <Path d="M14.5 4l5.5 5.5" />
-                        </Svg>
+                        <AppIcon name="pin" size={14} color={colors.accent} filled />
                     ) : null}
                     {pinned ? ' ' : ''}
-                    {title || 'Untitled'}
+                    {title || loc.untitled || 'Untitled'}
                 </Text>
 
                 {cleanPreview ? (
@@ -169,11 +168,6 @@ export const BentoCard = React.memo(({
                 <View style={s.metaRow}>
                     <Text style={s.date}>{date}</Text>
                     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-                        {note.is_glance ? (
-                            <View style={[s.tagChip, { backgroundColor: colors.accent, borderColor: colors.accent }]}>
-                                <Text style={[s.tagText, { color: isDark ? colors.bg : colors.white }]}>📌 Glance</Text>
-                            </View>
-                        ) : null}
                         {tag ? (
                             <View style={s.tagChip}>
                                 <Text style={s.tagText}>{tag}</Text>

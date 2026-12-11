@@ -1,10 +1,11 @@
 import React from 'react';
 import { Modal, View, Text, StyleSheet, Pressable, ScrollView, Platform } from 'react-native';
-import { Svg, Path } from 'react-native-svg';
 import * as Haptics from 'expo-haptics';
+import { AppIcon } from './AppIcon';
 import { useTheme } from '../../store/themeStore';
 import { AppLanguage } from '../../store/settingsStore';
 import { strings } from '../../i18n/strings';
+import { getNativeAppLocale } from '../../utils/appLocale';
 
 import * as IntentLauncher from 'expo-intent-launcher';
 
@@ -46,6 +47,10 @@ export const LanguageSelectorModal: React.FC<LanguageSelectorModalProps> = ({
         await IntentLauncher.startActivityAsync('android.settings.APP_LOCALE_SETTINGS', {
           data: 'package:com.sarallekhan',
         });
+        const osLang = await getNativeAppLocale();
+        if (osLang && osLang !== currentLanguage) {
+          onSelectLanguage(osLang);
+        }
         onClose();
       } catch (_e) {
         try {
@@ -85,22 +90,7 @@ export const LanguageSelectorModal: React.FC<LanguageSelectorModalProps> = ({
           {/* Header */}
           <View style={styles.header}>
             <View style={[styles.iconWrap, { backgroundColor: colors.accentBg }]}>
-              <Svg
-                viewBox="0 0 24 24"
-                width={22}
-                height={22}
-                fill="none"
-                stroke={colors.accent}
-                strokeWidth={2}
-                strokeLinecap="round"
-                strokeLinejoin="round"
-              >
-                <Path d="M3 12a9 9 0 1 0 18 0a9 9 0 0 0 -18 0" />
-                <Path d="M3.6 9h16.8" />
-                <Path d="M3.6 15h16.8" />
-                <Path d="M11.5 3a17 17 0 0 0 0 18" />
-                <Path d="M12.5 3a17 17 0 0 1 0 18" />
-              </Svg>
+              <AppIcon name="globe" size={22} color={colors.accent} />
             </View>
             <Text style={[styles.title, { color: colors.ink, fontFamily: font.sansBold }]}>
               {loc.settingsScreen?.displayLanguage || 'Display Language'}
@@ -184,18 +174,7 @@ export const LanguageSelectorModal: React.FC<LanguageSelectorModalProps> = ({
                     ]}
                   >
                     {isSelected && (
-                      <Svg
-                        viewBox="0 0 24 24"
-                        width={14}
-                        height={14}
-                        fill="none"
-                        stroke="#FFFFFF"
-                        strokeWidth={3}
-                        strokeLinecap="round"
-                        strokeLinejoin="round"
-                      >
-                        <Path d="M5 12l5 5l10 -10" />
-                      </Svg>
+                      <AppIcon name="check" size={14} color={colors.onAccent} strokeWidth={2.5} />
                     )}
                   </View>
                 </Pressable>
@@ -216,19 +195,7 @@ export const LanguageSelectorModal: React.FC<LanguageSelectorModalProps> = ({
                 onPress={handleOpenSystemSettings}
               >
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, flex: 1 }}>
-                  <Svg
-                    viewBox="0 0 24 24"
-                    width={18}
-                    height={18}
-                    fill="none"
-                    stroke={colors.accent}
-                    strokeWidth={2}
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                  >
-                    <Path d="M10.325 4.317c.426 -1.756 2.924 -1.756 3.35 0a1.724 1.724 0 0 0 2.573 1.066c1.543 -.94 3.31 .826 2.37 2.37a1.724 1.724 0 0 0 1.065 2.572c1.756 .426 1.756 2.924 0 3.35a1.724 1.724 0 0 0 -1.066 2.573c.94 1.543 -.826 3.31 -2.37 2.37a1.724 1.724 0 0 0 -2.572 1.065c-.426 1.756 -2.924 1.756 -3.35 0a1.724 1.724 0 0 0 -2.573 -1.066c-1.543 .94 -3.31 -.826 -2.37 -2.37a1.724 1.724 0 0 0 -1.065 -2.572c-1.756 -.426 -1.756 -2.924 0 -3.35a1.724 1.724 0 0 0 1.066 -2.573c-.94 -1.543 .826 -3.31 2.37 -2.37c1 .608 2.296 .07 2.572 -1.065z" />
-                    <Path d="M9 12a3 3 0 1 0 6 0a3 3 0 0 0 -6 0" />
-                  </Svg>
+                  <AppIcon name="settings" size={18} color={colors.accent} />
                   <Text
                     style={{
                       fontFamily: font.sansSemi,
@@ -241,18 +208,7 @@ export const LanguageSelectorModal: React.FC<LanguageSelectorModalProps> = ({
                     {loc.settingsScreen?.systemLocaleBtn || 'System Language Settings'}
                   </Text>
                 </View>
-                <Svg
-                  viewBox="0 0 24 24"
-                  width={16}
-                  height={16}
-                  fill="none"
-                  stroke={colors.inkDim}
-                  strokeWidth={2}
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                >
-                  <Path d="M9 6l6 6l-6 6" />
-                </Svg>
+                <AppIcon name="chevronRight" size={16} color={colors.inkDim} />
               </Pressable>
             )}
           </ScrollView>

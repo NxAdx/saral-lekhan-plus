@@ -3,6 +3,7 @@ import { persist, createJSONStorage } from 'zustand/middleware';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { ThemeName } from '../tokens';
 import { getDeviceDefaultLanguage } from '../i18n/deviceLocale';
+import { syncNativeLocale } from '../utils/appLocale';
 
 export type AppLanguage = 'En' | 'Hi' | 'Bn' | 'Te' | 'Mr' | 'Ta';
 export type NightMode = 'system' | 'light' | 'dark';
@@ -24,7 +25,6 @@ interface SettingsState {
     ttsEnabled: boolean;
     highContrast: boolean;
     largeTouch: boolean;
-    activeGlanceNoteId: number | null;
 
     syncDeviceLanguageIfDefault: () => void;
     setLanguage: (l: AppLanguage) => void;
@@ -37,7 +37,6 @@ interface SettingsState {
     setTtsEnabled: (b: boolean) => void;
     setHighContrast: (b: boolean) => void;
     setLargeTouch: (b: boolean) => void;
-    setActiveGlanceNoteId: (id: number | null) => void;
 }
 
 export const useSettingsStore = create<SettingsState>()(
@@ -54,9 +53,6 @@ export const useSettingsStore = create<SettingsState>()(
             ttsEnabled: true,
             highContrast: false,
             largeTouch: false,
-            activeGlanceNoteId: null,
-
-            setActiveGlanceNoteId: (id: number | null) => set({ activeGlanceNoteId: id }),
 
             syncDeviceLanguageIfDefault: () => {
                 const state = get();
@@ -65,13 +61,18 @@ export const useSettingsStore = create<SettingsState>()(
                     if (devLang !== state.language) {
                         set({ language: devLang });
                     }
+                    syncNativeLocale(devLang, false);
                 }
             },
-            setLanguage: (l) => set({ language: l, hasUserChosenLanguage: true }),
+            setLanguage: (l) => {
+                set({ language: l, hasUserChosenLanguage: true });
+                syncNativeLocale(l, true);
+            },
             setNightMode: (m) => set({ nightMode: m }),
             setThemeId: (i) => {
-                // Migration: if the theme was pitch (which is being removed), reset to classic
-                const newTheme = i === ('pitch' as ThemeName) ? 'classic' : i;
+                // Migration: legacy removed themes (pitch, mononote) reset to classic
+                const raw = i as string;
+                const newTheme = (raw === 'pitch' || raw === 'mononote') ? 'classic' : i;
                 set({ themeId: newTheme as ThemeName });
             },
             setFontSize: (s) => set({ fontSize: s }),
@@ -91,9 +92,16 @@ export const useSettingsStore = create<SettingsState>()(
                     ? typedState.language
                     : (typedState.language || getDeviceDefaultLanguage());
 
+                const rawTheme = typedState.themeId as string | undefined;
+                const resolvedTheme: ThemeName =
+                    !rawTheme || rawTheme === 'pitch' || rawTheme === 'mononote'
+                        ? 'classic'
+                        : (rawTheme as ThemeName);
+
                 return {
                     ...currentState,
                     ...typedState,
+                    themeId: resolvedTheme,
                     language: resolvedLanguage,
                     appFont: normalizeAppFont(typedState.appFont),
                     ttsEnabled: typedState.ttsEnabled !== undefined ? typedState.ttsEnabled : true,

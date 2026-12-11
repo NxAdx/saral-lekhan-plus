@@ -1,15 +1,15 @@
 import React from 'react';
-import { View, StyleSheet, Dimensions } from 'react-native';
+import { View, StyleSheet } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { themes, ThemeName } from '../../tokens';
-import { useSettingsStore } from '../../store/settingsStore';
-
-const { width } = Dimensions.get('window');
 
 export function SmoothLanding({ themeId, isDark }: { themeId: ThemeName, isDark: boolean }) {
-  const theme = themes[themeId][isDark ? 'dark' : 'light'];
+  const insets = useSafeAreaInsets();
+  const themeEntry = themes[themeId] || themes.classic;
+  const theme = themeEntry[isDark ? 'dark' : 'light'];
   
   return (
-    <View style={[styles.container, { backgroundColor: theme.bg }]}>
+    <View style={[styles.container, { backgroundColor: theme.bg, paddingTop: Math.max(insets.top, 24) }]}>
       {/* Mimic Header */}
       <View style={[styles.header, { backgroundColor: theme.bg }]}>
         <View style={[styles.brand, { backgroundColor: theme.bgRaised, width: 140 }]} />
@@ -45,7 +45,6 @@ export function SmoothLanding({ themeId, isDark }: { themeId: ThemeName, isDark:
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    paddingTop: 48,
   },
   header: {
     flexDirection: 'row',

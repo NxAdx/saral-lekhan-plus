@@ -1,13 +1,14 @@
 import React, { useMemo, useState, useCallback, useEffect, useRef } from 'react';
 import Animated, { FadeIn, FadeInDown, FadeOutDown } from 'react-native-reanimated';
 import {
-  ScrollView, StatusBar, Pressable, Platform, TextInput, View, Text, StyleSheet, FlatList
+  StatusBar, Pressable, TextInput, View, Text, StyleSheet, FlatList
 } from 'react-native';
 import { useRouter } from 'expo-router';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as DocumentPicker from 'expo-document-picker';
 import * as FileSystem from 'expo-file-system';
 import JSZip from 'jszip';
-import { Svg, Path } from 'react-native-svg';
+import { AppIcon } from '../../components/ui/AppIcon';
 import { useNotesStore, ALL_TAG_ID } from '../../store/notesStore';
 import { shallow } from 'zustand/shallow';
 import { useTheme } from '../../store/themeStore';
@@ -19,28 +20,28 @@ import { useTypography } from '../../store/typographyStore';
 import { FAB } from '../../components/ui/FAB';
 import { ThemedModal } from '../../components/ui/ThemedModal';
 import { SmoothLanding } from '../../components/ui/SmoothLanding';
-import { stripMarkdown, markdownToHtml } from '../../utils/markdown';
+import { stripMarkdown, markdownToHtml, plainTextToHtml } from '../../utils/markdown';
+import { htmlToMarkdown } from '../../utils/htmlToMarkdown';
 import { checkForUpdate } from '../../utils/githubUpdater';
-
-const HOME_BRAND_EN = 'Saral';
-const HOME_BRAND_HI = 'Lekhan';
+import { toIntlLocale } from '../../utils/appLocale';
 
 const NoteSeparator = () => <View style={{ height: 8 }} />;
 
-function formatDate(ts: number, loc: any): string {
+function formatDate(ts: number, loc: any, intlLocale: string): string {
   const d = new Date(ts);
   const now = new Date();
   if (d.toDateString() === now.toDateString()) {
-    return d.toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' });
+    return d.toLocaleTimeString(intlLocale, { hour: '2-digit', minute: '2-digit' });
   }
   const yesterday = new Date(now);
   yesterday.setDate(now.getDate() - 1);
   if (d.toDateString() === yesterday.toDateString()) return loc.home.yesterday || 'Yesterday';
-  return d.toLocaleDateString('en-IN', { day: 'numeric', month: 'short' }).toUpperCase();
+  return d.toLocaleDateString(intlLocale, { day: 'numeric', month: 'short' }).toUpperCase();
 }
 
 export default function HomeScreen() {
   const router = useRouter();
+  const insets = useSafeAreaInsets();
   const theme = useTheme();
   const { themeId, nightMode, language: lang } = useSettingsStore(s => ({
     themeId: s.themeId,
@@ -52,7 +53,6 @@ export default function HomeScreen() {
   const type = useTypography();
 
   const [selectedTag, setSelectedTag] = useState<string>(ALL_TAG_ID);
-  const [selectedFolder, setSelectedFolder] = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState('');
   const [debouncedSearchQuery, setDebouncedSearchQuery] = useState('');
   const [searchFocused, setSearchFocused] = useState(false);
@@ -81,8 +81,8 @@ export default function HomeScreen() {
       if (info && info.hasUpdate && !info.isReinstall) {
         setUpdateModal({
           visible: true,
-          title: "Update Available",
-          subtitle: `Version ${info.version} is available! Head to Settings to download it directly.`,
+          title: loc.home.updateAvailable || "Update Available",
+          subtitle: `${info.version} ${loc.home.updateBannerSub || "is available! Head to Settings to download it directly."}`,
           version: info.version
         });
       }
@@ -170,7 +170,7 @@ export default function HomeScreen() {
       
       selectedNotes.forEach(n => {
         const safeTitle = (n.title || `note_${n.id}`).replace(/[^a-z0-9]/gi, '_').toLowerCase();
-        zip.file(`${safeTitle}.md`, `# ${n.title}\n\n${n.body}`);
+        zip.file(`${safeTitle}.md`, `# ${n.title || loc.untitled || 'Untitled'}\n\n${htmlToMarkdown(n.body)}`);
       });
 
       const base64Content = await zip.generateAsync({ type: 'base64' });
@@ -215,6 +215,8 @@ export default function HomeScreen() {
       let content = await FileSystem.readAsStringAsync(file.uri);
       if (ext === 'md') {
         content = markdownToHtml(content);
+      } else {
+        content = plainTextToHtml(content);
       }
       const newTitle = file.name.replace(/\.[^/.]+$/, "");
       const generatedId = addNote({ title: newTitle, body: content, tag: '', pinned: false });
@@ -235,15 +237,15 @@ export default function HomeScreen() {
       if (result.canceled || !result.assets || result.assets.length === 0) return;
       const file = result.assets[0];
       
-      setAppAlert({ visible: true, title: "Importing...", subtitle: "Parsing Google Keep Takeout. This might take a moment." });
+      setAppAlert({ visible: true, title: loc.home.importing || "Importing...", subtitle: loc.home.importSub });
       
       const { importGoogleKeepZip } = await import('../../utils/keepImporter');
       const importResult = await importGoogleKeepZip(file.uri);
       
       if (importResult.error) {
-        setAppAlert({ visible: true, title: "Import Failed", subtitle: importResult.error });
+        setAppAlert({ visible: true, title: loc.home.importFailedTitle, subtitle: importResult.error });
       } else {
-        setAppAlert({ visible: true, title: "Import Complete", subtitle: `Imported ${importResult.success} notes. Skipped ${importResult.skipped}. Failed ${importResult.failed}.` });
+        setAppAlert({ visible: true, title: loc.home.importComplete || "Import Complete", subtitle: `${importResult.success} ${loc.home.notesTitle || 'notes'}` });
       }
     } catch (e) {
       console.warn("Keep import failed", e);
@@ -259,9 +261,9 @@ export default function HomeScreen() {
     root: {
       flex: 1,
       backgroundColor: colors.bg,
-      paddingTop: Platform.OS === 'android' ? (StatusBar.currentHeight ?? 24) : 44,
+      paddingTop: Math.max(insets.top, 20),
     },
-    listContent: { paddingBottom: 100 },
+    listContent: { paddingBottom: Math.max(insets.bottom, 24) + 84 },
     noteContainer: { paddingHorizontal: 20 },
     headerLeft: {
       flex: 1,
@@ -306,13 +308,13 @@ export default function HomeScreen() {
       gap: 10,
     },
     deleteBtn: {
-      flex: 1, height: 44, borderRadius: 99, borderWidth: 1.5, borderColor: colors.accent,
-      backgroundColor: colors.accentBg, justifyContent: 'center', alignItems: 'center',
+      flex: 1, height: 44, borderRadius: 99, borderWidth: 1.5, borderColor: colors.danger,
+      backgroundColor: colors.dangerBg, justifyContent: 'center', alignItems: 'center',
       flexDirection: 'row', gap: 8,
       ...shadow.gentle, shadowColor: colors.shadow
     },
     deleteBtnLabel: {
-      ...type.labelMedium, fontFamily: font.sansSemi, color: colors.accent
+      ...type.labelMedium, fontFamily: font.sansSemi, color: colors.danger
     },
     exportBtn: {
       height: 44, paddingHorizontal: 16, borderRadius: 99, borderWidth: 1.5, borderColor: colors.stroke,
@@ -339,7 +341,7 @@ export default function HomeScreen() {
     },
     searchWrap: {
       marginHorizontal: 20, marginBottom: spacing[4], backgroundColor: colors.bgRaised,
-      borderRadius: radius.pill, borderWidth: 1, borderColor: searchFocused ? colors.accent : colors.strokeDim,
+      borderRadius: radius.pill, borderCurve: 'continuous', borderWidth: 1, borderColor: searchFocused ? colors.accent : colors.strokeDim,
       paddingHorizontal: 16, height: 52, flexDirection: 'row', alignItems: 'center',
       ...shadow.gentle, shadowColor: colors.shadow, gap: 12
     },
@@ -347,19 +349,33 @@ export default function HomeScreen() {
     clearBtn: { fontSize: 13 * theme.fontSize, color: colors.inkDim, paddingHorizontal: 4 },
     tagRailOuter: { marginBottom: 12 },
     tagRail: { paddingHorizontal: 20, paddingVertical: 8, flexDirection: 'row', alignItems: 'center', gap: 10 },
-    empty: { paddingTop: 60, alignItems: 'center' },
-    emptyTitle: { fontFamily: font.sansSemi, fontSize: 16 * theme.fontSize, color: colors.inkMid, marginBottom: 6 },
-    emptySub: { fontFamily: font.mono, fontSize: 12 * theme.fontSize, color: colors.inkDim },
+    empty: { paddingTop: 64, paddingHorizontal: 32, alignItems: 'center' },
+    emptyTitle: { fontFamily: font.sansSemi, fontSize: 17 * theme.fontSize, color: colors.inkMid, marginBottom: 6, textAlign: 'center' },
+    emptySub: { fontFamily: font.sans, fontSize: 13 * theme.fontSize, color: colors.inkDim, textAlign: 'center', marginBottom: 20 },
+    emptyCta: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 8,
+      minHeight: 44,
+      paddingHorizontal: 20,
+      paddingVertical: 10,
+      borderRadius: radius.pill,
+      borderCurve: 'continuous',
+      backgroundColor: colors.accent,
+      ...shadow.gentle,
+      shadowColor: colors.accentDark,
+    },
+    emptyCtaText: { fontFamily: font.sansBold, fontSize: 14, color: colors.onAccent },
     header: {
       flexDirection: 'row',
       alignItems: 'center',
       justifyContent: 'space-between',
       paddingHorizontal: 20,
-      paddingTop: 32,
-      paddingBottom: 20
+      paddingTop: 18,
+      paddingBottom: 18
     },
     headerRight: { flexDirection: 'row', alignItems: 'center', gap: 12 },
-    fabWrap: { position: 'absolute', bottom: 32, right: 28 },
+    fabWrap: { position: 'absolute', bottom: Math.max(insets.bottom, 16) + 16, right: 24 },
     circleBtn: {
       width: 44, height: 44, borderRadius: 99, borderWidth: 1.5, borderColor: colors.stroke,
       backgroundColor: colors.bgRaised, justifyContent: 'center', alignItems: 'center',
@@ -373,7 +389,7 @@ export default function HomeScreen() {
     textBtnLabel: {
       ...type.labelMedium, fontFamily: font.sansSemi, color: colors.ink
     },
-  }), [colors, font, radius, shadow, searchFocused, spacing, theme.fontSize, lang, type]);
+  }), [colors, font, insets.bottom, insets.top, radius, shadow, searchFocused, spacing, theme.fontSize, lang, type]);
 
   const renderItem = useCallback(({ item }: { item: any }) => {
     const isItemSelected = selectedIds.has(item.id);
@@ -389,7 +405,7 @@ export default function HomeScreen() {
             }
           }}
           onLongPress={() => handleLongPress(item.id)}
-          date={formatDate(item.updated_at, loc)}
+          date={formatDate(item.updated_at, loc, toIntlLocale(lang))}
           selected={isItemSelected}
           isSelectionMode={isSelectionMode}
         />
@@ -407,10 +423,7 @@ export default function HomeScreen() {
         {isSelectionMode ? (
           <View style={{ flexDirection: 'row', alignItems: 'center', flex: 1, gap: 12 }}>
             <Pressable onPress={clearSelection} style={s.circleBtn} hitSlop={theme.hitSlop} accessibilityLabel="Close selection">
-              <Svg viewBox="0 0 24 24" width={24} height={24} fill="none" stroke={colors.ink} strokeWidth={theme.strokeWidth.sw} strokeLinecap="round" strokeLinejoin="round">
-                <Path d="M18 6l-12 12" />
-                <Path d="M6 6l12 12" />
-              </Svg>
+              <AppIcon name="close" size={22} color={colors.ink} />
             </Pressable>
             <Text style={s.selectionTitle} numberOfLines={1}>
               {selectedIds.size} {loc.home.selected || 'Selected'}
@@ -428,8 +441,7 @@ export default function HomeScreen() {
           <>
             <View style={s.headerLeft}>
               <Text style={s.appNameRow} numberOfLines={1}>
-                <Text style={s.appNameWordmark}>{HOME_BRAND_EN}</Text>
-                <Text style={s.appNameHindi}> {HOME_BRAND_HI}</Text>
+                <Text style={s.appNameWordmark}>{loc.appName || 'Saral Lekhan'}</Text>
               </Text>
               <Text
                 style={s.appSub}
@@ -440,28 +452,13 @@ export default function HomeScreen() {
             </View>
             <View style={s.headerRight}>
               <Pressable onPress={handleImport} style={s.circleBtn} hitSlop={theme.hitSlop} accessibilityLabel="Import notes">
-                <Svg viewBox="0 0 24 24" width={24} height={24} fill="none" stroke={colors.ink} strokeWidth={theme.strokeWidth.sw} strokeLinecap="round" strokeLinejoin="round">
-                  <Path d="M14 3v4a1 1 0 0 0 1 1h4" />
-                  <Path d="M5 12v-7a2 2 0 0 1 2 -2h7l5 5v4" />
-                  <Path d="M7 16.5l3 3l3 -3" />
-                  <Path d="M10 20.2V12" />
-                  <Path d="M20 18v1a2 2 0 0 1 -2 2h-1" />
-                </Svg>
+                <AppIcon name="importFile" size={22} color={colors.ink} />
               </Pressable>
               <Pressable onPress={() => router.push('/trash')} style={s.circleBtn} hitSlop={theme.hitSlop} accessibilityLabel="Trash">
-                <Svg viewBox="0 0 24 24" width={24} height={24} fill="none" stroke={colors.ink} strokeWidth={theme.strokeWidth.sw} strokeLinecap="round" strokeLinejoin="round">
-                  <Path d="M4 7l16 0" />
-                  <Path d="M10 11l0 6" />
-                  <Path d="M14 11l0 6" />
-                  <Path d="M5 7l1 12a2 2 0 0 0 2 2h8a2 2 0 0 0 2 -2l1 -12" />
-                  <Path d="M9 7v-3a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v3" />
-                </Svg>
+                <AppIcon name="trash" size={22} color={colors.ink} />
               </Pressable>
               <Pressable onPress={() => router.push('/settings')} style={s.circleBtn} hitSlop={theme.hitSlop} testID="settings-button" accessibilityLabel="Settings">
-                <Svg viewBox="0 0 24 24" width={24} height={24} fill="none" stroke={colors.ink} strokeWidth={theme.strokeWidth.sw} strokeLinecap="round" strokeLinejoin="round">
-                  <Path d="M10.325 4.317c.426 -1.756 2.924 -1.756 3.35 0a1.724 1.724 0 0 0 2.573 1.066c1.543 -.94 3.31 .826 2.37 2.37a1.724 1.724 0 0 0 1.065 2.572c1.756 .426 1.756 2.924 0 3.35a1.724 1.724 0 0 0 -1.066 2.573c.94 1.543 -.826 3.31 -2.37 2.37a1.724 1.724 0 0 0 -2.572 1.065c-.426 1.756 -2.924 1.756 -3.35 0a1.724 1.724 0 0 0 -2.573 -1.066c-1.543 .94 -3.31 -.826 -2.37 -2.37a1.724 1.724 0 0 0 -1.065 -2.572c-1.756 -.426 -1.756 -2.924 0 -3.35a1.724 1.724 0 0 0 1.066 -2.573c-.94 -1.543 .826 -3.31 2.37 -2.37a1.724 1.724 0 0 0 2.572 -1.065z" />
-                  <Path d="M9 12a3 3 0 1 0 6 0a3 3 0 0 0 -6 0" />
-                </Svg>
+                <AppIcon name="settings" size={22} color={colors.ink} />
               </Pressable>
             </View>
           </>
@@ -471,13 +468,7 @@ export default function HomeScreen() {
       {isSelectionMode && selectedIds.size > 0 && (
         <View style={s.selectionActions}>
           <Pressable onPress={handleBulkDelete} style={s.deleteBtn} hitSlop={theme.hitSlop} accessibilityLabel={`Delete ${selectedIds.size} notes`}>
-            <Svg viewBox="0 0 24 24" width={20} height={20} fill="none" stroke={colors.accent} strokeWidth={theme.strokeWidth.sw} strokeLinecap="round" strokeLinejoin="round">
-              <Path d="M4 7l16 0" />
-              <Path d="M10 11l0 6" />
-              <Path d="M14 11l0 6" />
-              <Path d="M5 7l1 12a2 2 0 0 0 2 2h8a2 2 0 0 0 2 -2l1 -12" />
-              <Path d="M9 7v-3a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v3" />
-            </Svg>
+            <AppIcon name="trash" size={20} color={colors.danger} />
             <Text
               style={s.deleteBtnLabel}
               numberOfLines={1}
@@ -486,11 +477,7 @@ export default function HomeScreen() {
             </Text>
           </Pressable>
           <Pressable onPress={handleBulkExport} style={s.exportBtn} hitSlop={theme.hitSlop} accessibilityLabel="Export selected notes">
-            <Svg viewBox="0 0 24 24" width={20} height={20} fill="none" stroke={colors.inkMid} strokeWidth={theme.strokeWidth.sw} strokeLinecap="round" strokeLinejoin="round">
-              <Path d="M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2 -2v-2" />
-              <Path d="M7 11l5 5l5 -5" />
-              <Path d="M12 4l0 12" />
-            </Svg>
+            <AppIcon name="download" size={20} color={colors.inkMid} />
             <Text
               style={s.exportBtnLabel}
               numberOfLines={1}
@@ -502,10 +489,7 @@ export default function HomeScreen() {
       )}
       {/* Search + Tags */}
       <View style={s.searchWrap}>
-        <Svg viewBox="0 0 24 24" width={20} height={20} fill="none" stroke={colors.inkDim} strokeWidth={theme.strokeWidth.sw} strokeLinecap="round" strokeLinejoin="round">
-          <Path d="M10 10m-7 0a7 7 0 1 0 14 0a7 7 0 1 0 -14 0" />
-          <Path d="M21 21l-6 -6" />
-        </Svg>
+        <AppIcon name="search" size={20} color={colors.inkDim} />
         <TextInput
           style={s.searchInput}
           placeholder={loc.searchPlaceholder}
@@ -519,10 +503,7 @@ export default function HomeScreen() {
         />
         {searchQuery.length > 0 && (
           <Pressable onPress={() => setSearchQuery('')} hitSlop={theme.hitSlop} accessibilityLabel="Clear search">
-            <Svg viewBox="0 0 24 24" width={16} height={16} fill="none" stroke={colors.inkDim} strokeWidth={theme.strokeWidth.sw} strokeLinecap="round" strokeLinejoin="round">
-              <Path d="M18 6l-12 12" />
-              <Path d="M6 6l12 12" />
-            </Svg>
+            <AppIcon name="close" size={16} color={colors.inkDim} />
           </Pressable>
         )}
       </View>
@@ -554,6 +535,9 @@ export default function HomeScreen() {
         contentContainerStyle={s.listContent}
         showsVerticalScrollIndicator={false}
         keyboardShouldPersistTaps="handled"
+        initialNumToRender={10}
+        maxToRenderPerBatch={8}
+        windowSize={7}
         renderItem={renderItem}
         ItemSeparatorComponent={NoteSeparator}
         ListEmptyComponent={
@@ -566,6 +550,16 @@ export default function HomeScreen() {
                 ? `${loc.noResultsSub} "${searchQuery}"`
                 : loc.noNotesSub}
             </Text>
+            {searchQuery ? (
+              <Pressable onPress={() => setSearchQuery('')} style={[s.textBtn, { marginTop: 4 }]} hitSlop={theme.hitSlop}>
+                <Text style={s.textBtnLabel}>{loc.settingsScreen.clear || 'Clear'}</Text>
+              </Pressable>
+            ) : (
+              <Pressable onPress={onNewNote} style={s.emptyCta} hitSlop={theme.hitSlop}>
+                <AppIcon name="plus" size={18} color={colors.onAccent} />
+                <Text style={s.emptyCtaText}>{loc.home.createFirstNote || 'Write Note'}</Text>
+              </Pressable>
+            )}
           </View>
         }
       />
@@ -578,9 +572,7 @@ export default function HomeScreen() {
               hitSlop={theme.hitSlop}
               accessibilityLabel="Back to top"
             >
-              <Svg viewBox="0 0 24 24" width={20} height={20} fill="none" stroke={colors.ink} strokeWidth={theme.strokeWidth.sw} strokeLinecap="round" strokeLinejoin="round">
-                <Path d="M12 19V5M5 12l7-7 7 7" />
-              </Svg>
+              <AppIcon name="arrowUp" size={20} color={colors.ink} />
             </Pressable>
           </Animated.View>
         )}
@@ -593,7 +585,7 @@ export default function HomeScreen() {
         onClose={() => setShowImportModal(false)}
         actions={[
           { label: loc.home.importChoose, style: 'default', onPress: handleImportFile },
-          { label: "Import Google Keep (.zip)", style: 'default', onPress: handleImportKeepZip },
+          { label: loc.home.importKeepZip || "Import Google Keep (.zip)", style: 'default', onPress: handleImportKeepZip },
           { label: loc.editor.cancel, style: 'cancel', onPress: () => setShowImportModal(false) }
         ]}
       />
@@ -631,9 +623,9 @@ export default function HomeScreen() {
         onClose={() => setUpdateModal(prev => ({ ...prev, visible: false }))}
         title={updateModal.title + " - " + updateModal.subtitle}
         actions={[
-          { label: "Later", onPress: () => setUpdateModal(prev => ({ ...prev, visible: false })), style: 'cancel' },
+          { label: loc.later || "Later", onPress: () => setUpdateModal(prev => ({ ...prev, visible: false })), style: 'cancel' },
           {
-            label: "Update Now",
+            label: loc.settingsScreen.updateNow || "Update Now",
             onPress: () => {
               setUpdateModal(prev => ({ ...prev, visible: false }));
               router.push('/settings');

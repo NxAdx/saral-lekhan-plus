@@ -1,5 +1,26 @@
 import { marked } from 'marked';
 
+export function escapeHtml(text: string): string {
+    return (text || '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+}
+
+/**
+ * Converts plain text lines to clean HTML paragraphs for RichEditor display.
+ */
+export function plainTextToHtml(text: string): string {
+    if (!text) return '';
+    return text
+        .replace(/\r\n/g, '\n')
+        .split('\n')
+        .map((line) => (line.trim() ? `<p>${escapeHtml(line)}</p>` : '<p><br></p>'))
+        .join('');
+}
+
 /**
  * Convert raw markdown to HTML for rendering in Rich Text editor.
  */

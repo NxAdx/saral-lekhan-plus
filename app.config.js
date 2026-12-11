@@ -19,11 +19,11 @@ module.exports = {
         backgroundColor: "#1C1A17",
       },
     },
-    android: {
+      android: {
       jsEngine: "hermes",
       package: "com.sarallekhan",
       versionCode: Number(packageJson.androidVersionCode || 1),
-      newArchEnabled: true,
+      newArchEnabled: false,
       adaptiveIcon: {
         foregroundImage: "./assets/android-adaptive.png",
         backgroundColor: "#D9D7D2",

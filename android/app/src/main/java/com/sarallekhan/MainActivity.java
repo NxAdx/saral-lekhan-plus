@@ -1,7 +1,12 @@
 package com.sarallekhan;
 
+import android.content.Context;
+import android.content.SharedPreferences;
+import android.content.res.Configuration;
 import android.os.Build;
 import android.os.Bundle;
+
+import java.util.Locale;
 
 import com.facebook.react.ReactActivity;
 import com.facebook.react.ReactActivityDelegate;
@@ -11,6 +16,24 @@ import com.facebook.react.defaults.DefaultReactActivityDelegate;
 import expo.modules.ReactActivityDelegateWrapper;
 
 public class MainActivity extends ReactActivity {
+  @Override
+  protected void attachBaseContext(Context newBase) {
+    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) {
+      SharedPreferences prefs = newBase.getSharedPreferences(LocaleModule.PREFS_NAME, Context.MODE_PRIVATE);
+      String savedTag = prefs.getString(LocaleModule.KEY_LOCALE_TAG, null);
+      if (savedTag != null && !savedTag.trim().isEmpty()) {
+        Locale locale = Locale.forLanguageTag(savedTag.trim());
+        Locale.setDefault(locale);
+        Configuration config = new Configuration(newBase.getResources().getConfiguration());
+        config.setLocale(locale);
+        config.setLayoutDirection(locale);
+        super.attachBaseContext(newBase.createConfigurationContext(config));
+        return;
+      }
+    }
+    super.attachBaseContext(newBase);
+  }
+
   @Override
   protected void onCreate(Bundle savedInstanceState) {
     // Set the theme to AppTheme BEFORE onCreate to support 
